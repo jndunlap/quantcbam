@@ -8,6 +8,7 @@ holding, the annual surrender and the sell-back cap, for Python and C++.
 
 [![CI](https://github.com/jndunlap/quantcbam/actions/workflows/ci.yml/badge.svg)](https://github.com/jndunlap/quantcbam/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/quant_cbam)](https://pypi.org/project/quant_cbam/)
+[![Docs](https://img.shields.io/badge/docs-jndunlap.github.io%2Fquantcbam-3a5ecc)](https://jndunlap.github.io/quantcbam/)
 ![Licence: MIT or Apache-2.0](https://img.shields.io/badge/licence-MIT%20or%20Apache--2.0-555555)
 ![Rust 1.82+](https://img.shields.io/badge/rust-1.82%2B-3a5ecc)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3a5ecc)
@@ -140,7 +141,8 @@ Without CMake: [cpp/README.md](cpp/README.md#build).
 
 ## Documentation
 
-The documentation is in [docs/](docs/), a Mintlify site:
+The documentation is online at **https://jndunlap.github.io/quantcbam/**, published from
+[docs/](docs/) on every change to `main`:
 
 - Quickstarts: [Python](docs/quickstart.mdx) and [C++](docs/quickstart-cpp.mdx)
 - Concepts: [the price in force](docs/concepts/price-in-force.mdx),

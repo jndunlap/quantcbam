@@ -28,7 +28,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/jndunlap/quantcbam"
-Documentation = "https://github.com/jndunlap/quantcbam/tree/main/docs"
+Documentation = "https://jndunlap.github.io/quantcbam/"
 Changelog = "https://github.com/jndunlap/quantcbam/blob/main/CHANGELOG.md"
 Issues = "https://github.com/jndunlap/quantcbam/issues"
 

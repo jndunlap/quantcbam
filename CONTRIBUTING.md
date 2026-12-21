@@ -79,6 +79,8 @@ full Python and C++ gates before each push. Run the Rust, model and
 [docs checks](docs/README.md#checks) separately. GitHub Actions runs the Rust, Python, C++
 and docs checks on every push and pull request on Linux, macOS and Windows
 (`.github/workflows/ci.yml`).
+A change to `docs/` on `main` republishes the site at https://jndunlap.github.io/quantcbam/
+(`.github/workflows/docs.yml`, a static export by the Mintlify CLI).
 
 Also keep `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`
 clean. Every library crate denies unchecked arithmetic, `unwrap`, `expect` and
