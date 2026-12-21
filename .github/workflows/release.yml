@@ -18,7 +18,7 @@ jobs:
       matrix:
         # One wheel per platform serves every Python 3: the package loads the engine through ctypes.
         # The targets are [tool.cibuildwheel] in python/pyproject.toml.
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,7 +26,15 @@ jobs:
           persist-credentials: false
       - name: Install Rust
         if: runner.os != 'Linux'
-        run: rustup toolchain install 1.82.0 --profile minimal --no-self-update && rustup default 1.82.0
+        shell: bash
+        run: |
+          if ! command -v rustup > /dev/null; then  # not on every runner image, such as Windows on ARM
+            curl --proto '=https' --tlsv1.2 -fsSo "$RUNNER_TEMP/rustup-init.exe" https://static.rust-lang.org/rustup/dist/aarch64-pc-windows-msvc/rustup-init.exe
+            "$RUNNER_TEMP/rustup-init.exe" -y --profile minimal --default-toolchain none --no-modify-path
+            echo "$USERPROFILE/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$USERPROFILE/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install 1.82.0 --profile minimal --no-self-update && rustup default 1.82.0
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           version: '0.14.0'

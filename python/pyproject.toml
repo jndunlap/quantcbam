@@ -41,9 +41,14 @@ quant_cbam = ["libeuets_c.dylib", "libeuets_c.so", "euets_c.dll", "py.typed"]
 
 # ctypes needs one native wheel per platform, independent of CPython's ABI.
 [tool.cibuildwheel]
-build = "cp312-manylinux_x86_64 cp312-manylinux_aarch64 cp312-macosx_arm64 cp312-macosx_x86_64 cp312-win_amd64"
+build = "cp312-manylinux_x86_64 cp312-manylinux_aarch64 cp312-musllinux_x86_64 cp312-musllinux_aarch64 cp312-macosx_arm64 cp312-macosx_x86_64 cp312-win_amd64 cp312-win_arm64"
 test-command = """python -c "import quant_cbam as q; assert q.surrender([], 2027).certificates == 0" """
 
 [tool.cibuildwheel.linux]
 before-all = "curl --proto '=https' --tlsv1.2 -fsS https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.82.0"
 environment = { PATH = "$HOME/.cargo/bin:$PATH" }
+
+# Rust links musl statically by default, which cannot make a shared library: link it dynamically.
+[[tool.cibuildwheel.overrides]]
+select = "*-musllinux*"
+environment = { PATH = "$HOME/.cargo/bin:$PATH", RUSTFLAGS = "-C target-feature=-crt-static" }
