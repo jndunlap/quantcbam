@@ -80,12 +80,14 @@ EUETS_MYPY="$bin/mypy" scripts/typecheck.sh
 data="$(mktemp -d "${TMPDIR:-/tmp}/quant_cbam-coverage.XXXXXX")"
 trap 'rm -rf "$data"' EXIT
 export COVERAGE_FILE="$data/.coverage"
-# Kept out of the repo.
+# Kept out of the repo. Python reads this file itself, so on Windows (Git Bash) the path must be
+# the native D:/... form: Git Bash converts paths only in arguments and the environment.
+native_root=$(pwd -W 2> /dev/null || pwd)
 cat > "$data/coveragerc" << RC
 [run]
 branch = true
 parallel = true
-source = $root/python/quant_cbam
+source = $native_root/python/quant_cbam
 RC
 export COVERAGE_RCFILE="$data/coveragerc"
 cov=("$py" -W error::ResourceWarning -m coverage run)

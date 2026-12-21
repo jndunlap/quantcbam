@@ -1,11 +1,12 @@
-# The checks every push and pull request must pass. Windows, including the MSVC C++ build,
-# is added once it passes.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '17 3 * * 1'  # Mondays: the full model checks, even without a push
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -29,8 +30,7 @@ jobs:
     strategy: &platforms
       fail-fast: false
       matrix:
-        # Windows (windows-latest) joins once its engine and Python jobs pass.
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -104,6 +104,20 @@ jobs:
           CXX: clang++
         run: scripts/check-cpp.sh
 
+  cpp-windows:
+    name: C++ on Windows (MSVC)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *rust
+      - *cargo-cache
+      - name: Build and run the C++ tests with CMake
+        run: |
+          cmake -S cpp -B build/tests -DQUANT_CBAM_TESTS=ON -DQUANT_CBAM_INSTALL=OFF
+          cmake --build build/tests --config Release
+          ctest --test-dir build/tests -C Release --output-on-failure
+
   docs:
     name: Documentation
     runs-on: ubuntu-latest
@@ -142,7 +156,9 @@ jobs:
   models:
     name: TLA+ and engine comparisons
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Pull requests run the smoke tier (minutes). main, the weekly run and a manual run check
+    # everything; a cold cache on a 2-CPU runner needs longer per model than a laptop.
+    timeout-minutes: 120
     steps:
       - *checkout
       - *rust
@@ -159,9 +175,11 @@ jobs:
           key: models-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('engine/**', 'scripts/**') }}
           restore-keys: |
             models-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-
-      - name: Run the default engine checks
+      - name: Run the engine checks
         env:
           JOBS: '2'
+          WARPSPEC_TIMEOUT: '3000'
+          TIER: ${{ github.event_name == 'pull_request' && '--smoke' || '' }}
         run: |
           scripts/fetch-tools.sh
-          scripts/check-engine.sh
+          scripts/check-engine.sh $TIER

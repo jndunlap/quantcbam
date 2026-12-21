@@ -93,7 +93,9 @@ failed=0
 # progress TEXT: what is going on now, on one line that the next overwrites.
 # Only when a person is watching: nothing is printed to a file or a pipe.
 progress() {
-    [ ! -t 2 ] || printf '\r\033[K%s' "$*" >&2
+    if [ -t 2 ]; then printf '\r\033[K%s' "$*" >&2
+    elif [ -n "${CI:-}" ] && [ -n "$*" ]; then printf '%s\n' "$*" >&2  # CI logs name each run
+    fi
 }
 
 # TLC 1.7.4 needs Java 11 or later, and is known to work up to Java 21. On
@@ -398,7 +400,7 @@ run() {
         pids+=($!); weights+=("$need")
     else
         progress "model checker run $fresh, warpspec: $what ..."
-        local seconds=600 status=0
+        local seconds=${WARPSPEC_TIMEOUT:-600} status=0  # per run; slower machines set more
         with_timeout "$seconds" "$warpspec" check --cpu --threads "$threads" $ws_deadlock --quiet "$module" "$config" > "$work/out/$key.txt" 2>&1 || status=$?
         # GNU timeout returns 124. The perl fallback uses SIGALRM (128+14).
         if [ "$status" = 124 ] || [ "$status" = 142 ]; then

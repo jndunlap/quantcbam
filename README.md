@@ -95,15 +95,14 @@ updates the totals automatically.
 
 ## Install
 
-Python 3.9 or later, from PyPI. Wheels hold the compiled engine for Linux (x86_64) and macOS
-(Apple silicon and Intel), so no Rust is needed:
+Python 3.9 or later, from PyPI. Wheels hold the compiled engine for Linux (x86_64), macOS
+(Apple silicon and Intel) and Windows (x86_64), so no Rust is needed:
 
 ```sh
 pip install quant_cbam
 ```
 
-On Windows, until its wheels follow, or on any other platform, install from a checkout with
-Rust 1.82 or later:
+On any other platform, install from a checkout with Rust 1.82 or later:
 
 ```sh
 git clone https://github.com/jndunlap/quantcbam && cd quantcbam
@@ -140,7 +139,7 @@ See the [release checklist](RELEASING.md) for packages and installation tests.
 
 Run `scripts/check-engine.sh` for the Rust and model checks.
 `scripts/install-hooks.sh` installs local Git hooks that run the Python
-and C++ checks before a push. CI runs the same checks on Linux and macOS. See
+and C++ checks before a push. CI runs the same checks on Linux, macOS and Windows. See
 [CONTRIBUTING.md](CONTRIBUTING.md#checks-and-which-tier-when) and the
 [documentation checks](docs/README.md#checks).
 
@@ -172,7 +171,7 @@ full list, for Python, C and C++, is in [API stability](docs/reference/stability
 1. **Every public name has a status**, and each experimental name is made stable or stays
    explicitly experimental.
 2. **It ships like software a firm can buy:** tagged releases with a changelog, and wheels for
-   Linux, macOS and Windows built and tested in CI (Windows is still to come).
+   Linux, macOS and Windows built and tested in CI.
 3. **It handles change in the law without breaking callers:** one ABI version per release,
    numbered readings of open law that compliance can sign off, and the implementing acts each
    rule depends on tracked in the [act register](engine/reference/acts.md).

@@ -77,7 +77,7 @@ static and shared, and the C header as C89, C99 and C11. `--quick` runs only the
 `scripts/install-hooks.sh` runs the quick checks before each commit and the
 full Python and C++ gates before each push. Run the Rust, model and
 [docs checks](docs/README.md#checks) separately. GitHub Actions runs the Rust, Python, C++
-and docs checks on every push and pull request on Linux and macOS
+and docs checks on every push and pull request on Linux, macOS and Windows
 (`.github/workflows/ci.yml`).
 
 Also keep `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`
@@ -183,4 +183,4 @@ version (`python/pyproject.toml` and `engine/Cargo.toml`), and recorded in
   ```
 
   Publishing the GitHub release runs `.github/workflows/release.yml`: it builds the wheels for
-  Linux and macOS (the targets in `python/pyproject.toml`), tests each in a clean environment, and uploads them to PyPI.
+  Linux, macOS and Windows (the targets in `python/pyproject.toml`), tests each in a clean environment, and uploads them to PyPI.

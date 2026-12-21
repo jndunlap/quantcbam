@@ -81,7 +81,8 @@ The first public release.
   date in Brussels first.
 - **Published 2026 prices**: a test checks the Commission's published 2026 prices (Q1 75.36,
   Q2 75.28, Q3 82.32) from each quarter's auction totals.
-- **Packaging**: wheels for Linux (x86_64) and macOS (arm64 and x86_64), built and tested in CI
+- **Packaging**: wheels for Linux (x86_64), macOS (arm64 and x86_64) and Windows (x86_64), built
+  and tested in CI
   and published to PyPI; source archives include the Rust workspace. A
   [release checklist](RELEASING.md) and [security policy](SECURITY.md), with
   `QUANT_CBAM_LIBRARY` documented as a trust boundary.

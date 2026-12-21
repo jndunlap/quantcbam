@@ -10,8 +10,8 @@ the Rust engine. Python 3.9 or later, no runtime dependencies. The full document
 pip install quant_cbam
 ```
 
-Wheels hold the compiled engine for Linux (x86_64) and macOS (Apple silicon and Intel). On
-Windows or another platform, install from a checkout of
+Wheels hold the compiled engine for Linux (x86_64), macOS (Apple silicon and Intel) and
+Windows (x86_64). On another platform, install from a checkout of
 [the repository](https://github.com/jndunlap/quantcbam) with Rust 1.82 or later (the install
 builds the engine with cargo):
 
