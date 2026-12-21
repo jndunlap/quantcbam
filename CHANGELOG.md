@@ -17,6 +17,21 @@ Every pull request adds its line under **Unreleased**. See
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-21
+
+ABI: 4.13
+
+### Added
+
+- **Packaging**: wheels for musl Linux (Alpine; x86_64 and ARM64) and Windows on ARM64. With
+  0.1.2's, PyPI holds eight wheels and the source archive.
+- **Reviews of the readings**: an issue form to confirm or question a reading, and a record of
+  reviews on the readings page. None has been made yet.
+- Issue forms for a wrong answer and a feature, and `CITATION.cff`.
+- The README shows an explained answer: the article, its EUR-Lex link and the readings it rests on.
+
+No function, reading or result changed.
+
 ## [0.1.2] - 2026-12-21
 
 ABI: 4.13
@@ -130,7 +145,8 @@ and payment timing) and `engine/reference/account.md` (sections 4 and 10). Among
 - With a payment lag, a weekly decision's order is placed on its first day valid under
   C(2026) 8367 Art. 13(1) (R-26).
 
-[Unreleased]: https://github.com/jndunlap/quantcbam/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/jndunlap/quantcbam/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/jndunlap/quantcbam/releases/tag/v0.1.3
 [0.1.2]: https://github.com/jndunlap/quantcbam/releases/tag/v0.1.2
 [0.1.1]: https://github.com/jndunlap/quantcbam/releases/tag/v0.1.1
 [0.1.0]: https://github.com/jndunlap/quantcbam/releases/tag/v0.1.0

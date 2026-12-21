@@ -1,0 +1,39 @@
+name: Question a reading of the law
+description: Disagree with, or confirm, one of the readings R-1 to R-26.
+labels: ["reading"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Where the regulation and its implementing acts leave a point open, the library states the
+        reading it takes (docs/readings.mdx). Advisers, desks and authorities are asked to check
+        them. A confirmation is as useful as a disagreement: say which, and why.
+  - type: input
+    id: reading
+    attributes:
+      label: Reading
+      description: Its number, such as R-12.
+    validations:
+      required: true
+  - type: dropdown
+    id: view
+    attributes:
+      label: Your view
+      options:
+        - I agree with the reading
+        - I read the law differently
+        - The point is no longer open (new act, guidance or answer from the Commission)
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The text you rely on (article, recital, Commission guidance or FAQ), quoted with a link.
+    validations:
+      required: true
+  - type: input
+    id: who
+    attributes:
+      label: Your role (optional)
+      description: Such as CBAM adviser, compliance at an importer, or ETS desk. Leave blank to stay anonymous.

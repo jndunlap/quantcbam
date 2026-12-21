@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: If you use quantcbam in research or a report, please cite it as below.
+title: "quantcbam: the EU CBAM Regulation as code"
+type: software
+authors:
+  - name: The quantcbam contributors
+repository-code: https://github.com/jndunlap/quantcbam
+url: https://pypi.org/project/quant_cbam/
+license:
+  - MIT
+  - Apache-2.0
+keywords:
+  - CBAM
+  - carbon border adjustment
+  - EU ETS
+  - compliance
+  - TLA+

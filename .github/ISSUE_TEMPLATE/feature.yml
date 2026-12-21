@@ -1,0 +1,15 @@
+name: Feature
+description: A question the library should answer.
+labels: ["feature"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: The question
+      description: What you need to know, in the words you would ask it, and the article it rests on.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How you answer it today

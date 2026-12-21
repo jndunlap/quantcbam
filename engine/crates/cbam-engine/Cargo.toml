@@ -14,7 +14,7 @@ categories = ["finance"]
 
 # The scenario files are read with the workspace's JSON reader; the obligation test checks euets-fixing.
 [dev-dependencies]
-euets-rules = { path = "../euets-rules", version = "0.1.2" }
+euets-rules = { path = "../euets-rules", version = "0.1.3" }
 
 [dependencies]
-euets-fixing = { path = "../euets-fixing", version = "0.1.2" }
+euets-fixing = { path = "../euets-fixing", version = "0.1.3" }

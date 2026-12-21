@@ -1,0 +1,38 @@
+name: Wrong answer
+description: A function gave a result the regulation does not support.
+labels: ["wrong answer"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A wrong answer is the most serious kind of report here, and is fixed before anything else.
+        Please give enough to reproduce it. Leave out anything confidential: invented imports
+        with the same shape are enough.
+  - type: textarea
+    id: call
+    attributes:
+      label: The call
+      description: The smallest Python or C++ that shows it, with its inputs.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: got
+    attributes:
+      label: What it returned
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What the law gives, and where
+      description: The result you expect, and the article, paragraph or published figure that supports it.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `python -c "from importlib.metadata import version; print(version('quant_cbam'))"`.
+    validations:
+      required: true

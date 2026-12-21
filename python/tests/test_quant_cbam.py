@@ -1176,11 +1176,16 @@ class Example(unittest.TestCase):
     def test_root_readme_example_matches_displayed_output(self) -> None:
         readme = Path(__file__).resolve().parents[2] / "README.md"
         section = readme.read_text(encoding="utf-8").split("## Example\n", 1)[1].split("\n## ", 1)[0]
-        code, expected = re.findall(r"```(?:python|text)\n(.*?)```", section, re.DOTALL)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            exec(compile(code, str(readme), "exec"), {})
-        self.assertEqual(out.getvalue(), expected)
+        # Each python block is followed by the text it prints; later blocks reuse earlier names.
+        blocks = re.findall(r"```(python|text)\n(.*?)```", section, re.DOTALL)
+        self.assertEqual([kind for kind, _ in blocks], ["python", "text"] * (len(blocks) // 2))
+        self.assertGreaterEqual(len(blocks), 2)
+        names: dict[str, Any] = {}
+        for (_, code), (_, expected) in zip(blocks[::2], blocks[1::2]):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                exec(compile(code, str(readme), "exec"), names)
+            self.assertEqual(out.getvalue(), expected)
 
     def test_each_functions_example_prints_what_its_comments_say(self) -> None:
         for name in ("price_in_force", "required_holding", "last_week_of_quarter"):

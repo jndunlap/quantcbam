@@ -21,6 +21,9 @@ Built for importers, compliance teams and trading desks that buy CBAM certificat
   compliance team to sign off.
 - **The rules are model-checked.** The price and certificate-account rules are written as TLA+
   models, and the Rust is checked against every state the model checker explores.
+- **Checked against the Commission's own figures.** The fixing reproduces the CBAM certificate
+  prices the Commission published for 2026 Q1–Q3 (EUR 75.36, 75.28 and 82.32) on their
+  publication days ([validation](docs/validation.mdx)).
 - **One engine, two languages.** A Rust core with a Python package (`quant_cbam`) and a
   header-only C++17 interface that give the same answers and the same errors.
 - **Local and deterministic.** Calculations run on the data you pass. Nothing is fetched, no
@@ -68,6 +71,21 @@ True
 - **True**: deciding on Thursdays, 24 June is the last chance to buy before that check.
 - **121**: the estimate to surrender for 2027, by 30 September 2028.
 
+Ask why, and the answer names its article and the readings of open law it rests on:
+
+```python
+why = qc.price(auctions, ["2027-04-14"], explain=True)[0]
+print(why["rule"], "|", why["readings"])
+print("on sale", why["on_sale_from"], "to", why["on_sale_until"])
+print(why["rule_url"])
+```
+
+```text
+Article 21(1) | R-1, R-2, R-3, R-4, R-5, R-6, R-8, R-9
+on sale 2027-04-13 to 2027-04-19
+https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02023R0956-20251020#art_21
+```
+
 [Load your own data](docs/cookbook/load-your-data.mdx) from CSV or a DataFrame.
 Keep auction prices as decimal text and give same-day auctions distinct labels.
 C++ has the same calls in `quant_cbam.hpp` ([cpp/README.md](cpp/README.md)).
@@ -95,8 +113,9 @@ updates the totals automatically.
 
 ## Install
 
-Python 3.9 or later, from PyPI. Wheels hold the compiled engine for Linux (x86_64 and ARM64),
-macOS (Apple silicon and Intel) and Windows (x86_64), so no Rust is needed:
+Python 3.9 or later, from PyPI. Wheels hold the compiled engine for Linux (x86_64 and ARM64,
+glibc and musl), macOS (Apple silicon and Intel) and Windows (x86_64 and ARM64), so no Rust is
+needed:
 
 ```sh
 pip install quant_cbam        # or: uv add quant_cbam
@@ -129,7 +148,9 @@ The documentation is in [docs/](docs/), a Mintlify site:
   [the last week of the quarter](docs/concepts/last-week.mdx)
 - [Reference](docs/reference/): every function, type and error
 - [Rulebook](docs/rulebook.mdx): each rule with the article it comes from, and the open points
-- [Readings of open law](docs/readings.mdx): R-1 to R-26, each with its alternative, for sign-off
+- [Readings of open law](docs/readings.mdx): R-1 to R-26, each with its alternative, for sign-off.
+  If you advise on CBAM or run an ETS desk, please
+  [confirm or question a reading](https://github.com/jndunlap/quantcbam/issues/new?template=reading.yml).
 - [Validation](docs/validation.mdx): what the checks prove, and how to run them
 - [Production review](docs/production.mdx) covers private reconciliation and compatibility.
 - [Changelog](CHANGELOG.md): what changed in each release, including any changed reading of the law
