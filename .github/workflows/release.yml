@@ -19,7 +19,7 @@ jobs:
         # One wheel per platform serves every Python 3: the package loads the engine through ctypes.
         # The targets are [tool.cibuildwheel] in python/pyproject.toml. Windows (windows-latest)
         # joins once the Windows CI jobs pass.
-        os: [ubuntu-latest, macos-14, macos-15-intel]
+        os: [ubuntu-latest, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
