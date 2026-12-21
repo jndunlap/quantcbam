@@ -3,14 +3,14 @@
 This page states the legal rule for the price of a CBAM certificate, quotes
 the operative words with their article, lists what the text leaves OPEN, and
 reports the check against the prices the Commission published for 2026. The
-rule is implemented in the `euets-fixing` crate; `price_in_force` (Python)
+rule is implemented in the `euets-fixing` crate; `price` (Python)
 applies its weekly rule to the auctions you pass.
 
 Read on 17 December 2026. Not legal advice.
 
 ```python
 import quant_cbam as qc
-qc.price_in_force(auctions, "2027-01-12")   # last week's auction average, Decimal EUR
+qc.price(auctions, "2027-01-12")   # last week's auction average, Decimal EUR
 ```
 
 ## Sources
@@ -160,7 +160,7 @@ without `published_on` is visible from that Monday. Supply the real release
 date for as-of work. For example, the first Monday was 6 April 2026 but the
 Commission published on 7 April after Easter Monday.
 
-Pass the Commission holidays explicitly: `holidays=` to `price_in_force`
+Pass the Commission holidays explicitly: `holidays=` to `price`
 (Python), or in Rust a `WorkingDays` built from them, whose
 `publication_day`, `in_force_week` and `price_in_force` give the scheduled
 date, the applicable weekly label and the price on sale. These use a Monday
@@ -248,7 +248,7 @@ A weekly carry reports `carried_from` and its auction rows. A basis
 from before the weekly rule is labelled `reconstructed` (OPEN 3).
 A 2026 quarter without auctions or a publication raises `MissingFixing`.
 
-The interface (`price_in_force` in Python) does not take a week
+The interface (`price` in Python) does not take a week
 absent from the caller's auctions for a week without auctions: a gap in the
 data would otherwise carry a stale price. Every week the price on the
 purchase date can come from must have an auction row, held, scheduled or

@@ -27,7 +27,7 @@ Built for importers, compliance teams and trading desks that buy CBAM certificat
   clock is read, and no telemetry is sent.
 
 ```sh
-pip install quant_cbam
+pip install quant_cbam        # or: uv add quant_cbam
 ```
 
 Live weekly prices start on 5 January 2027. To replay earlier auction weeks
@@ -99,7 +99,7 @@ Python 3.9 or later, from PyPI. Wheels hold the compiled engine for Linux (x86_6
 (Apple silicon and Intel) and Windows (x86_64), so no Rust is needed:
 
 ```sh
-pip install quant_cbam
+pip install quant_cbam        # or: uv add quant_cbam
 ```
 
 On any other platform, install from a checkout with Rust 1.82 or later:
