@@ -1,0 +1,20 @@
+[package]
+name = "cbam-engine"
+description = "The CBAM certificate account as a rule machine, tied to its TLA+ model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = true
+readme = "README.md"
+include = ["src/**", "README.md", "examples/account.rs"]
+keywords = ["cbam", "carbon", "tla", "model-checking"]
+categories = ["finance"]
+
+# The scenario files are read with the workspace's JSON reader; the obligation test checks euets-fixing.
+[dev-dependencies]
+euets-rules = { path = "../euets-rules", version = "0.1.0" }
+
+[dependencies]
+euets-fixing = { path = "../euets-fixing", version = "0.1.0" }

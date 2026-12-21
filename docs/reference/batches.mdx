@@ -1,0 +1,660 @@
+---
+title: "Snapshots and batches"
+description: "Run the calculations for one value or a column of values from the same rows, with the rule behind each answer."
+---
+
+<Badge color="gray" size="inline">Python</Badge>
+
+Pass a date, year or count for one answer, or a column for many answers from the same data. Set `explain=True` to see the rule behind each answer.
+
+[price](#price) · [working_day](#working_day) · [order_valid](#order_valid) · [holding](#holding) · [last_week](#last_week) · [surrender](#surrender) · [repurchase](#repurchase) · [split](#split) · [serialize](#serialize) · [schema](#schema)
+
+```python
+import quant_cbam as qc
+
+rows = [qc.Auction("2027-04-06", "80.00", 1000)]
+prices = qc.price(rows, ["2027-04-14", "2027-04-19"])
+print(qc.serialize(prices))
+```
+
+```text Output
+['80.00', '80.00']
+```
+
+In C++, ask many questions in one call with `qc::batch` ([C++ conventions](/reference/cpp-conventions#many-questions-in-one-call)).
+
+## Parameters
+
+| Parameter | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `auctions` | [Auction rows](/reference/types#auction) | Required | EU ETS auctions across all ETS1 platforms |
+| `imports` | [Import rows](/reference/types#import) or [Obligation](/reference/types#obligation) | Required | Actual imports for one importer |
+| `forecast` | Import rows or Obligation | `()` | Planned imports with an earlier `known_on` date |
+| `as_of` | `Dates` or `None` where optional | `None` for `surrender` and `split`, otherwise required | Payment day for `price`, decision day for `last_week`, otherwise the cutoff for known imports |
+| `import_year` | `Counts` | Required | 2026–9998 for `surrender`. Use 2027–9997 for `split` so the cancellation date fits. |
+| `purchase_year` | `Counts` | Required | Year of purchase, 2027–9998 |
+| `purchased` | `Counts` | Required | Total certificates bought that year |
+| `repurchased` | `Counts` | `0` | Already sold back from the purchase year. For `repurchase` this cannot exceed `purchased`. For `split` it can exceed the remaining lot. |
+| `quantity` | `Counts` | Required | Certificates in one lot |
+| `purchased_on` | `Dates` | Required | Purchase date from 1 January of the import year (1 February in 2027) through 30 September of the next year, no later than 31 December 9997 |
+| `declared` | `Counts` or `None` | `None` | Declared certificates for the year. Omit to estimate from the import certificates. |
+| `day` | `Dates` | Required | Starting date for `working_day` |
+| `n` | `Counts` | Required | Working days to advance |
+| `placed_on`, `fill_on` | `Dates` | Required | Order date and the date funds clear |
+| `fill_lag` | `Counts` | `0` | Working days until payment clears for `last_week` |
+| `holidays` | Iterable of dates | `()` | Commission holidays |
+| `no_auction_weeks` | Iterable of dates or `None` | `None` | Defaults to weeks containing 25 December and 1 January. Any list replaces both, even `[]`. Give one date per week. |
+| `explain` | `bool` | `False` | Return a dictionary explaining each answer where supported |
+| `as_array` | `bool` | `False` | Return [NumPy results](#numeric-results) for the six rules below |
+| `typed` | `bool` | `False` | Return a [CertificatePrice](/reference/types#certificateprice) from `price`. Choose only one of `typed`, `explain` and `as_array`. |
+| `supplied` | `bool` | `False` | For `holding` on one date, count all supplied imports as known, including plans |
+| `strict` | `bool` | `False` | Raise on the first [refused row](#refused-rows). `holding` always raises on failure and takes no `strict` argument. |
+
+`Dates` means one [DateLike](/reference/types#datelike) or an ordered iterable of dates. `Counts` means one integer (`SupportsIndex`) or an ordered iterable of integers. Certificate counts run from 0 to `2**63 - 1`. Booleans are invalid counts.
+
+See [table rows](/reference/types#table-rows) for accepted formats. A batch of queries reads the same auctions, imports, forecasts and calendar. A sequence of import batches adds rows at each step. Only `Dates` and `Counts` arguments vary by query.
+
+## Returns
+
+One scalar query gives one answer. A query column gives a list, even for one item. By default a [Refused](/reference/types#refused) can take the place of an answer. Columns must have equal lengths. The library pairs them by position and repeats scalars across rows.
+
+With `explain=True`, each answer is a `Detail` (`dict[str, Any]`) with `rule`, `rule_url`, the [readings of open law](/readings) it depends on as `readings`, and calculation details. It includes `as_of` when supplied. Dates and prices become text. The library builds [EUR-Lex links](/rulebook) locally.
+
+A refused answer cites its rule as well: the error's `detail` has the same [`rule` and `rule_url`](/reference/errors#error-details), so a log can cite the article behind a wait, such as a day with no price on sale.
+
+### price
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+```text Signature wrap
+qc.price(
+    auctions: Any,
+    as_of: Dates,
+    *,
+    holidays: Iterable[DateLike] = (),
+    no_auction_weeks: Iterable[DateLike] | None = None,
+    as_if: bool = False,
+    explain: bool = False,
+    strict: bool = False,
+    typed: bool = False,
+    as_array: bool = False,
+) -> Decimal | CertificatePrice | Detail | list[Any]
+```
+
+Set `as_if=True` on `price` or `prepare` to [replay whole historical weeks](/reference/price-in-force#historical-weekly-replay). The setting follows prepared quotes, price arrays and order validity through appends. Other calculations keep their own dates.
+
+Returns the [price in force](/reference/price-in-force) in EUR per certificate. The explanation adds the [price fields](/reference/types#certificateprice), including the source week, `published_on`, `on_sale_from`, `on_sale_until` and `next_change`, plus `calculation_url`. With `typed=True`, each answer is instead the `CertificatePrice` itself, as `price_in_force` returns it, with its `rule` and `rule_url`. A refused day is still a `Refused`.
+
+```python
+import quant_cbam as qc
+
+auctions = [
+    {"date": "2027-04-06", "clearing_price": "80.00", "volume": 1000},
+    {"date": "2027-04-08", "clearing_price": "84.00", "volume": 3000},
+]
+for answer in qc.price(auctions, ["2027-04-14", "2026-12-30"], typed=True):
+    if isinstance(answer, qc.Refused):
+        print("wait", answer.reason, answer.detail["rule"])  # wait before_weekly_pricing Article 21(1)
+    else:
+        print(answer.value, answer.week, answer.rule)  # 83.00 2027-W14 Article 21(1)
+```
+
+### working_day
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+```text Signature wrap
+qc.working_day(
+    day: Dates, n: Counts, *, holidays: Iterable[DateLike] = (), strict: bool = False
+) -> datetime.date | list[datetime.date | Refused]
+```
+
+Count `n` working days after `day`, skipping weekends and the supplied Commission holidays. Zero keeps the input date. In C++ use `qc::working_day(day, n, holidays)`.
+
+### order_valid
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+```text Signature wrap
+qc.order_valid(
+    placed_on: Dates,
+    fill_on: Dates,
+    *,
+    holidays: Iterable[DateLike] = (),
+    as_if: bool = False,
+    explain: bool = False,
+    strict: bool = False,
+) -> bool | Detail | list[bool | Refused] | list[Detail | Refused]
+```
+
+Returns whether both dates lie in the same weekly sale window. [Article 13(1)](https://data.consilium.europa.eu/doc/document/ST-16474-2026-INIT/en/pdf#page=20) requires cleared funds before the applicable price changes. In quantcbam, each scheduled weekly quote starts a new window even when the price stays the same. A gap or a date before sales open returns `False`. A fill before placement raises `InvalidInput` for a single order. In a column the row gets `Refused` unless you set `strict=True`.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+placed = "2027-04-16"
+fill = qc.working_day(placed, 2)
+check = qc.order_valid(placed, fill, explain=True)
+print(fill, int(check["order_valid"]))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+#include <iostream>
+
+int main() {
+    namespace qc = quant_cbam;
+    const qc::Date placed{2027, 4, 16};
+    auto fill = qc::working_day(placed, 2);
+    auto check = qc::order_valid(placed, fill, {}, qc::explain);
+    std::cout << fill << " " << check.order_valid << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-04-20 0
+```
+
+Both calls also take columns in Python. Prepared books in both languages reuse their holiday calendar. Zero here means the Friday order misses its payment window on Tuesday.
+
+### holding
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+```text Signature wrap
+qc.holding(
+    imports: Any, as_of: Dates, *, forecast: Any = (), explain: bool = False,
+    supplied: bool = False, as_array: bool = False
+) -> int | Detail | list[int] | list[Detail] | list[Report] | Iterator[Report]
+```
+
+With [incoming batches](#incoming-batches), each `Report` contains one result or a list of results.
+
+By default, `holding` counts actual imports only once both `date` and `known_on` have arrived. For the [single-date calculation](/reference/required-holding) with all rows already known, use `supplied=True` and include plans in `imports`. Without `known_on`, the import is known on its date.
+
+Pass each planned import once in `forecast`. It counts from `known_on` until the day before the import within the quarter being checked. The explanation includes `quantity`, `mass_kg`, `prior_quarters_kg`, `certificates`, `grace_quarter`, `quarter_start` and `quarter_end`.
+
+### last_week
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+```text Signature wrap
+qc.last_week(
+    as_of: Dates,
+    *,
+    holidays: Iterable[DateLike] = (),
+    fill_lag: Counts = 0,
+    explain: bool = False,
+    strict: bool = False,
+    as_array: bool = False,
+) -> bool | Detail | list[bool | Refused] | list[Detail | Refused]
+```
+
+Returns whether this is the [last weekly decision](/reference/last-week-of-quarter) that clears by the quarter-end check after `fill_lag` Commission working days, each order placed on its first valid day under Art. 13(1). The explanation includes `fill_lag`, `last_week`, `quarter_start`, `quarter_end` and the seven-day decision `convention`.
+
+### surrender
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+```text Signature wrap
+qc.surrender(
+    imports: Any,
+    import_year: Counts,
+    *,
+    declared: Counts | None = None,
+    as_of: Dates | None = None,
+    explain: bool = False,
+    strict: bool = False,
+    as_array: bool = False,
+) -> SurrenderDue | Detail | list[SurrenderDue | Refused] | list[Detail | Refused]
+```
+
+Returns [SurrenderDue](/reference/types#surrenderdue) for the import year. With `as_of=None`, the whole year counts. A cutoff includes only imports that have arrived and are known by that date. The explanation adds `import_year` to the four stored fields.
+
+### repurchase
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+```text Signature wrap
+qc.repurchase(
+    imports: Any,
+    purchase_year: Counts,
+    *,
+    purchased: Counts,
+    as_of: Dates,
+    repurchased: Counts = 0,
+    explain: bool = False,
+    strict: bool = False,
+    as_array: bool = False,
+) -> int | Detail | list[int | Refused] | list[Detail | Refused]
+```
+
+Returns the remaining [sell-back cap](/reference/repurchase-cap) in certificates. It counts actual imports known by `as_of`. Check the request window separately. The explanation includes `quantity`, `purchase_year` and the two counts you supplied.
+
+### split
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+```text Signature wrap
+qc.split(
+    imports: Any,
+    import_year: Counts,
+    *,
+    quantity: Counts,
+    purchased_on: Dates,
+    declared: Counts | None = None,
+    repurchased: Counts = 0,
+    as_of: Dates | None = None,
+    explain: bool = False,
+    strict: bool = False,
+    as_array: bool = False,
+) -> HoldingSplit | Detail | list[HoldingSplit | Refused] | list[Detail | Refused]
+```
+
+Returns a [HoldingSplit](/reference/types#holdingsplit) for each independent query. Supply the remaining `quantity` and earlier sell-backs from the same purchase year as `repurchased`. Without that count, `refundable` is an upper bound when lots share a purchase year. Use [`split_lots`](/reference/split-lots) to allocate one cap across related lots.
+
+With `as_of=None` the cutoff for actual imports is **31 October after the import year**. Supply a date to change that cutoff. The explanation includes the split fields, purchase date, quantity, `repurchased` and links to the surrender and sell-back rules.
+
+### serialize
+
+```text Signature wrap
+qc.serialize(value: Any) -> Any
+```
+
+Convert a result to JSON-ready values. Dates become ISO text and `Decimal` amounts become exact decimal strings. Dataclasses and string-keyed mappings become dictionaries. Tuples and lists become lists. Conversion applies recursively to values and leaves strings, integers, booleans and `None` unchanged.
+
+A refused row becomes an object with an `error` field containing its kind,
+message, reason and details, including the original `batch_index`. Masked
+array positions become `null`. Arrays retain their native units, including
+integer cents for `price_array`.
+
+`qc.serialize(book.holding_all(days))` returns an ordered list of
+`account_id` and `holding` records. This preserves the difference between
+the number `1` and the text `"1"`. JSON object keys can only be strings.
+
+### schema
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+```text Signature wrap
+qc.schema(function: str) -> dict[str, Any]
+```
+
+Pass `"price"`, `"holding"`, `"last_week"`, `"surrender"`, `"repurchase"` or `"split"`. Each call returns a fresh JSON Schema (draft 2020-12) for the function's keyword arguments. The calculation checks dates, column lengths and relationships between fields.
+
+```python
+import quant_cbam as qc
+
+print(qc.schema(function="holding")["required"])
+print(qc.serialize(value=qc.surrender([], 2027))["deadline"])
+```
+
+```text Output
+['imports', 'as_of']
+2028-09-30
+```
+
+## Incoming batches
+
+Pass a sequence of tables to `holding`. Within one call, quantcbam adds each batch to the running totals.
+
+```python
+import quant_cbam as qc
+
+first = [qc.Import("2027-02-01", 60_000, 101)]
+second = [qc.Import("2027-05-01", 10_000, 20)]
+print(qc.holding([first, second], ["2027-04-01", "2027-06-30"]))
+```
+
+```text Output
+[[51, 51], [51, 61]]
+```
+
+For a finite history, quantcbam can combine the batches and compute all reports in one
+Rust call. Pass a list of compatible tables or lists of rows. For NumPy,
+each table can be a dictionary of matching one-dimensional arrays. Use
+`datetime64[D]` or `int32` days since 1970-01-01 for import and disclosure
+dates and `int64` for `mass_kg` and `certificates`. `qc.holding(batches, days, as_array=True)`
+returns a contiguous NumPy matrix of whole certificates, one row per batch.
+An iterator passed to `qc.holding` keeps memory bounded and reads only the
+next batch on demand.
+
+A list of rows gives one report. A list of batches gives a list of reports. An iterator yielding batches gives an iterator of reports. You can pass a stream of pandas, Polars or Arrow tables directly. C++ accepts a `std::vector<std::vector<qc::Import>>` in `qc::holding`.
+
+Pass new rows only. If your source sends a complete replacement table, call `qc.holding` on that table alone. Repeated rows count again. Separate calls share no import history.
+
+For forecasts arriving with imports, pass one forecast batch per import batch. Use an empty batch when no new rows arrived. In Python a single flat forecast table applies once at the start. A failure identifies the zero-based `update_index` as well as the row or query position where available.
+
+## Prepare a book
+
+Build a local snapshot once for repeated queries. A new snapshot includes only
+the additions you pass to `append` plus the earlier data.
+
+```python
+import quant_cbam as qc
+
+book = qc.prepare([qc.Import("2027-02-01", 60_000, 101)])
+updated = book.append([qc.Import("2027-05-01", 10_000, 20)])
+print(book.holding("2027-06-30"), updated.holding("2027-06-30"))
+```
+
+```text Output
+51 61
+```
+
+### prepare
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+`qc.prepare(imports=(), *, forecast=(), auctions=(), holidays=(), no_auction_weeks=None, as_if=False, by=None, key=None, events=None, withdrawals=None)`
+returns a `Prepared` book by default. Supplying a grouping key, record key,
+events or withdrawals creates a [dated portfolio](#dated-accounts).
+
+### Prepared
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+Call `holding`, `surrender`, `repurchase`, `split`, `price`, `working_day`, `order_valid` or `last_week` on the book. Pass the query arguments above and omit the tables and calendar supplied to `prepare`.
+`holding_array(as_of)` returns a contiguous, caller-owned array of signed
+64-bit certificate counts, in the order requested.
+
+`append(imports=(), *, forecast=())` returns a new book. Duplicate rows count twice.
+Rebuild to replace a forecast or change market inputs. The book shares its
+market and calendar with the new book. Completed auction weeks share one
+computed price per week. Carries and missing auctions are checked on the
+requested date. Forecasts affect holding only.
+
+## Numeric results
+
+Pass `as_array=True` with a query column to get a contiguous NumPy result. Choose one output mode per call from `as_array=True`, `typed=True` and `explain=True`. Prepared books keep their own array methods.
+
+The six top-level `*_array` names below emit `DeprecationWarning`. Their replacements keep the same units and masks.
+
+### price_array
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+Use `qc.price(auctions, dates, as_array=True)` for signed 64-bit euro cents per certificate.
+
+### last_week_array
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+Use `qc.last_week(dates, as_array=True)` for boolean decision flags.
+
+### holding_array
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+Use `qc.holding(imports, dates, as_array=True)` for signed 64-bit certificate counts. A finite list of import batches gives a batch-by-date matrix.
+
+### surrender_array
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+Use `qc.surrender(imports, years, as_array=True)` for records with certificates, deadline (YYYYMMDD), liable and declared.
+
+### repurchase_array
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+Use `qc.repurchase(imports, year, purchased=counts, as_of=dates, as_array=True)` for signed 64-bit certificate caps.
+
+### split_array
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+Use `qc.split(imports, year, quantity=counts, purchased_on=dates, as_array=True)` for split records with whole certificates and YYYYMMDD dates.
+
+### Example with NumPy
+
+The example uses NumPy for one client. The prepared book's `holding_array` method returns a standard-library `array` of signed 64-bit integers.
+
+```python
+import numpy as np
+import quant_cbam as qc
+
+imports = [qc.Import("2027-02-01", 60_000, 101), qc.Import("2027-05-01", 10_000, 20)]
+auctions = [
+    qc.Auction("2027-04-06", "80.00", 1000),
+    qc.Auction("2027-04-08", "84.00", 3000),
+    qc.Auction("2027-04-13", "90.00", 2000),
+]
+ends = np.array(["2027-03-31", "2027-06-30"], dtype="datetime64[D]")
+print(qc.holding(imports, ends, as_array=True).tolist())
+print(qc.price(auctions, ["2027-04-14", "2027-04-20"], as_array=True).tolist())
+print(qc.last_week(["2027-06-17", "2027-06-24"], as_array=True).tolist())
+print(qc.surrender(imports, [2027], as_array=True).tolist())
+print(qc.repurchase(imports, 2027, purchased=[40, 70], as_of="2028-10-15", as_array=True).tolist())
+lots = qc.split(imports, 2027, quantity=[121, 200], purchased_on="2027-06-25", as_array=True)
+print(lots.dtype.names)
+print(lots.tolist())
+book = qc.prepare(imports, auctions=auctions)
+print(book.holding_array(["2027-03-31", "2027-06-30"]).tolist())
+```
+
+```text Output
+[0, 61]
+[8300, 9000]
+[False, True]
+[(121, 20280930, True, False)]
+[40, 61]
+('surrendered', 'refundable', 'at_risk', 'surrender_by', 'sell_back_by', 'at_risk_until', 'cancelled_on')
+[(121, 0, 0, 20280930, 20281031, 20290930, 20291101), (121, 61, 18, 20280930, 20281031, 20290930, 20291101)]
+[0, 61]
+```
+
+- **Holdings:** 0 on 31 March and 61 on 30 June, half of 101 + 20 rounded up.
+- **Prices in euro cents:** 8300 is EUR 83.00, the 6 and 8 April average on sale on 14 April. On 20 April the 13 April price, EUR 90.00, is on sale.
+- **Last week:** 24 June is a Thursday decider's last day before 30 June; 17 June is not.
+- **Surrender:** 121 by 30 September 2028, liable, with no declared figure passed.
+- **Repurchase caps:** the smaller of what was bought and 61, the year-end holding: 40 of 40, and 61 of 70.
+- **Splits:** 121 bought covers the surrender exactly. Of 200, 61 are refundable and 18 at risk until 30 September 2029, then cancelled on 1 November 2029.
+
+## Example
+
+A column of dates, then one date explained.
+
+```python
+import quant_cbam as qc
+
+imports = [
+    qc.Import("2027-02-01", mass_kg=60_000, certificates=101),
+    qc.Import("2027-05-01", mass_kg=10_000, certificates=20),
+]
+print(qc.holding(imports, as_of=["2027-03-31", "2027-04-10", "2027-05-02"]))
+answer = qc.holding(imports, "2027-05-02", explain=True)
+print(answer["quantity"], answer["rule"])
+print(answer["rule_url"])
+```
+
+```text Output
+[0, 51, 61]
+61 Article 22(2)
+https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02023R0956-20251020#art_22
+```
+
+A planned May import counts from the day it was planned, 10 April, until it arrives.
+
+```python
+import quant_cbam as qc
+
+actual = [qc.Import("2027-02-01", 60_000, 101), qc.Import("2027-05-01", 10_000, 20)]
+plan = [qc.Import("2027-05-01", 10_000, 30, known_on="2027-04-10")]
+print(qc.holding(actual, ["2027-04-09", "2027-04-10", "2027-05-01"], forecast=plan))
+```
+
+```text Output
+[51, 66, 61]
+```
+
+Compare two possible sizes of a single lot and serialize the results for JSON. To share one obligation across several lots, use [split_lots](/reference/split-lots).
+
+```python
+import quant_cbam as qc
+
+goods = [qc.Import("2027-02-01", 60_000, 10)]
+lots = qc.split(goods, 2027, quantity=[10, 18], purchased_on="2027-03-01")
+print([row["at_risk"] for row in qc.serialize(lots)])
+```
+
+```text Output
+[0, 3]
+```
+
+## Refused rows
+
+For calls with a `strict` option, a column can contain both answers and [`qc.Refused`](/reference/types#refused) rows. For example, one date may have no price on sale. Pass `strict=True` to raise on the first refused row. If you pass a single date, a refusal always raises.
+
+```python
+import datetime
+import quant_cbam as qc
+
+auctions = [
+    qc.Auction(datetime.date(2027, 3, 2) + datetime.timedelta(weeks=k), f"{80 + k}.00", 1000)
+    for k in range(3)
+]
+days = ["2027-03-15", "2027-03-16", "2027-03-17"]
+for day, price in zip(days, qc.price(auctions, days, holidays=["2027-03-16"])):
+    if isinstance(price, qc.Refused):
+        print(day, price.kind, price.reason, price.detail["batch_index"])
+    else:
+        print(day, price)
+```
+
+```text Output
+2027-03-15 80.00
+2027-03-16 MissingFixing holidays 1
+2027-03-17 81.00
+```
+
+### Refused
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+`Refused.error` holds the exception that `strict=True` would raise. Its `detail["batch_index"]` gives the row position. `Refused.reason` gives the error’s `reason` when present and its `kind` otherwise. With `explain=True`, a refusal still returns `Refused`.
+
+Array calls that support `strict` mask refused rows in a NumPy masked array. With `strict=True` they return a plain array or raise.
+
+Ungrouped `holding` and `holding_array` raise for the whole call. Grouped `holding` keeps valid rows and reports refusals at the original positions. Grouped `holding_array` always raises on an invalid row. So does a problem that is not one row's, such as a bad auction, import or holiday row, a malformed date in the column or columns of unequal length.
+
+## Raises
+
+A failed query rejects the whole call when `strict=True`, for a single query, and for `holding`.
+
+- [InvalidInput](/reference/errors#invalidinput) covers bad rows, dates, counts, unordered or unequal columns, an invalid `explain` or `strict` flag and missing or late forecast dates. `schema` rejects unknown names and `serialize` rejects unsupported values such as floats.
+- [MissingAuction](/reference/errors#missingauction) means `price` needs a missing week or a past auction's price.
+- [MissingFixing](/reference/errors#missingfixing) means `price` has no applicable price. Check `reason`.
+- Any calculation can raise [InputError](/reference/errors#inputerror) for an unfamiliar input code or [EngineError](/reference/errors#engineerror) for an engine failure.
+
+For a failed query in a column, `batch_index` gives its position from zero. For a bad shared row, look for `table`, `row` and `column` instead. A length mismatch can name just the column.
+
+```python
+import quant_cbam as qc
+
+imports = [qc.Import("2027-02-01", 60_000, 101)]
+try:
+    qc.holding(imports, ["2027-03-31", "2027-02-30"])
+except qc.InvalidInput as error:
+    print(error.detail["batch_index"], error)
+
+rows = [
+    dict(date="2027-02-01", mass_kg=60_000, certificates=101),
+    dict(date="2027-05-01", mass_kg=-5, certificates=20),
+]
+try:
+    qc.holding(rows, ["2027-03-31", "2027-06-30"])
+except qc.InvalidInput as error:
+    print(error.detail["table"], error.detail["row"], error.detail["column"])
+    print("batch_index" in error.detail)
+```
+
+```text Output
+1 Batch row 1: as_of must be a date written YYYY-MM-DD; got '2027-02-30'.
+imports 1 mass_kg
+False
+```
+
+## Dated accounts
+
+Keep one account per declarant. Choose the ID columns with `by` and `key`.
+A keyed row replaces the entire previous row on `known_on`, including when
+a forecast becomes an import. A withdrawal removes the record on that day.
+The same record ID can appear in different accounts. Two versions of one
+record on the same disclosure day are refused. Without a key, rows add.
+
+```python
+import quant_cbam as qc
+row = dict(account_id="A", record_id="shipment", date="2027-01-05", mass_kg=60000, certificates=40)
+book = qc.prepare([row, dict(row, account_id="B", mass_kg=30000)], by="account_id", key="record_id")
+updated = book.append([dict(row, certificates=71, known_on="2027-05-01")])
+print(updated.holding(["2027-04-30", "2027-05-01"], account_id="A"))
+print(updated.holding("2027-05-01", account_id=["B", "A"]))
+print(updated.holding("2027-05-01", account_id="A", balance=15)["shortfall"])
+print(book.holding("2027-05-01", account_id="A"))
+```
+
+```text Output
+[20, 36]
+[0, 36]
+21
+20
+```
+
+Use `holding_all(days)` for the same dates across accounts. Otherwise columns
+pair in order and scalars repeat. `surrender`, `repurchase` and `split` accept
+the same `account_id` selection. `for_account(id)` gives one prepared book
+with its array methods. Supply `withdrawals=[dict(account_id="A", record_id="shipment", known_on="2027-05-10")]`
+to `append` to retract a record. Use distinct keys across imports and actions.
+
+An unknown account in a batch returns `Refused` at that position. A single
+query, `strict=True` or `holding_array` raises instead. An explicitly
+empty account (`qc.prepare(events=[])`) has zero balances.
+
+### Certificate account
+
+For one account without IDs, pass `events` to `prepare`. A statement replays
+visible imports and dated actions using the reference machine's default
+choices. Forecasts affect the projected requirement only. The model advances
+through completed periods, so the end of October takes effect on 1 November.
+
+```python
+import quant_cbam as qc
+
+events = [
+    dict(action="authorise", date="2026-01-01"),
+    dict(action="buy", date="2027-02-01", lot=1, vintage=2026, quantity=12),
+    dict(action="declare", date="2027-03-01", quantity=10),
+    dict(action="surrender", date="2027-09-30", lot=1, vintage=2026, import_year=2026, quantity=10),
+]
+account = qc.prepare([qc.Import("2026-01-02", 60000, 10)], events=events)
+report = account.account("2027-10-01", import_year=2026, vintage=2026)
+print(report["held"], report["outstanding"], report["eligible"])
+```
+
+```text Output
+2 0 2
+```
+
+A buy defaults to ordinary certificates. Use vintage 2026 for the separate
+class. `repurchase` events take the lot, vintage and quantity. Lot keys are
+whole numbers. Declare the preceding year's quantity. On the same day,
+imports run first and actions retain input order. Omit `known_on` to use the import or event date.
+An explicit blank is invalid. Forecasts require a disclosure date.
+For ordinary purchases, `remaining_cap` cannot exceed purchases less prior returns
+and falls to zero on expiry. The 2026 class counts its own remaining lots.
+`eligible` also checks today's inventory, surrender and return window.
+Cancelled and repurchased totals cover the selected purchase year, including
+both classes bought in 2027.
+
+### Revised prices and timing
+
+`Auction(..., known_on=...)` dates a correction for the same auction day
+and label. Use a separate row for each version. A sale without a visible
+price stays scheduled. `fixing` accepts paired periods and cutoffs and
+uses the last visible publication for each period. `working_day(day, -1)`
+steps back. With `explain=True`, `order_valid` returns `last_valid_fill`
+and a reason, and `last_week` gives estimated fill, latest decision and
+quarter end. Payment validity still needs the actual fill date.

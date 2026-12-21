@@ -1,0 +1,74 @@
+---
+title: "Introduction"
+sidebarTitle: "Introduction"
+description: "Size and settle a CBAM price lock: the client's certificate schedule, the weekly fixing each purchase settles against, and the auction dates a hedge unwinds over."
+---
+
+**Size and settle a CBAM price lock: the client's schedule, the fixing and the hedge's dates.**
+
+For a firm that sells importers a flat CBAM certificate price and hedges it in EUA futures. Futures prices, funding and the hedge itself stay the firm's.
+
+## First result
+
+With Python 3.9+ and Rust 1.82+, run `python -m pip install ./python` from the [repository root](https://github.com/jndunlap/quantcbam#install), or [build the C++ library](/quickstart-cpp#install). Then find the fixing for a purchase on 14 April 2027:
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+tuesday = qc.Auction("2027-04-06", "80.00", 1000)
+thursday = qc.Auction("2027-04-08", "84.00", 3000)
+price = qc.price([tuesday, thursday], "2027-04-14", typed=True)
+print(price.value)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> auctions = {
+        {qc::Date{2027, 4, 6}, qc::Eur::parse("80.00"), 1000},
+        {qc::Date{2027, 4, 8}, qc::Eur::parse("84.00"), 3000},
+    };
+    std::cout << qc::price_in_force(auctions, qc::Date{2027, 4, 14}).value << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+83.00
+```
+
+The purchase settles at **EUR 83**: the 6 and 8 April auctions, weighted by volume. Those two dates are when its hedge comes off.
+
+## From schedule to edge
+
+1. **Schedule:** half the client's [import certificates](/glossary#import-certificates) held at each quarter end, and the declared total surrendered by 30 September of the next year. That is the notional ([the 50% rule](/concepts/fifty-percent-rule)).
+2. **Fixing:** one week's EU ETS auctions, volume-weighted and [rounded to the cent](/rulebook#weighting-and-rounding). Empty weeks carry the last price; holidays move the days on sale ([the price in force](/concepts/price-in-force)).
+3. **Unwind:** the auctions in `source_week`. The gap between auction prices and futures settlement is the firm's. The [last week of the quarter](/concepts/last-week) bounds the last purchase.
+4. **Edge:** the price is usually known one day to a week ahead, only half is due at each quarter end, and excess certificates are bought back at the price paid ([Reg. Art. 23(3)](/rulebook#sell-back)). How many come back is quantcbam's reading ([open point 13](/rulebook#open-points)). Which lots come back isn't in the text ([open point 15](/rulebook#open-points)): name a rule with [`split_lots`](/reference/split-lots). Worked: [Size and unwind the hedge](/cookbook/price-lock), [What the firm keeps](/cookbook/what-the-firm-keeps).
+
+<img className="block dark:hidden" src="/images/timeline.png" alt="Timeline: a week of auctions is averaged into the certificate price, which stays fixed from Tuesday to Monday while the market price moves, leaving a gap. Later, the last buying week comes just before the quarter-end holding check of 50% of year-to-date emissions." />
+<img className="hidden dark:block" src="/images/timeline-dark.svg" alt="Timeline: a week of auctions is averaged into the certificate price, which stays fixed from Tuesday to Monday while the market price moves, leaving a gap. Later, the last buying week comes just before the quarter-end holding check of 50% of year-to-date emissions." />
+
+## Choose a function
+
+| The firm's question | Python and C++ |
+| --- | --- |
+| What must the client hold at each quarter end? | [`qc.holding` / `qc::required_holding`](/reference/required-holding) |
+| What must it surrender for a year, and by when? | [`qc.surrender` / `qc::surrender_due`](/reference/surrender-due) |
+| What does a purchase settle at, from which week? | [`qc.price` / `qc::price_in_force`](/reference/price-in-force) |
+| Is this the last weekly purchase for the quarter end? | [`qc.last_week` / `qc::last_week_of_quarter`](/reference/last-week-of-quarter) |
+| How many can it sell back at the price paid? | [`qc.repurchase` / `qc::repurchase_cap`](/reference/repurchase-cap) |
+| What becomes of one lot? | [`qc.split` / `qc::holding_split`](/reference/holding-split) |
+| What becomes of several lots, under a stated lot order? | [`split_lots`](/reference/split-lots) |
+| What has this week fixed at so far, or as published? | [`fixing`](/reference/fixing) |
+| Will a payment clear in the same sale window as the order? | [`order_valid`](/reference/batches#order_valid) |
+| Many clients or dates at once? | Snapshot and array calls ([Snapshots and batches](/reference/batches)) |
+
+Pass [one client's rows](/glossary#cbam-declarant) per call: the threshold applies to each importer. Both languages use the same [tested Rust engine](/validation), with exact prices. An importer buying for itself uses the same functions ([Cookbook](/cookbook)).
+
+**Next:** [Python quickstart](/quickstart) · [C++ quickstart](/quickstart-cpp)

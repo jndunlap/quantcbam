@@ -1,0 +1,4 @@
+file,act,source_sha256
+default_values.csv,"Annex I to Commission Implementing Regulation (EU) 2025/2621, as replaced by Implementing Regulation (EU) 2026/1740",4e9291a81606f1a3c0579df63373af52d998817d9de9081f6b579982f88dfb33
+countries.csv,"Annex I to Commission Implementing Regulation (EU) 2025/2621, as replaced by Implementing Regulation (EU) 2026/1740",4e9291a81606f1a3c0579df63373af52d998817d9de9081f6b579982f88dfb33
+benchmarks.csv,Point 5.3 of the Annex to Commission Implementing Regulation (EU) 2025/2620,deb784a33f54f246dbc23baac184100d0d62e8a801c77aaca561a448398b7c35

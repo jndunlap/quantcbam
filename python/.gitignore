@@ -1,0 +1,6 @@
+# The built library: scripts/build-python.sh makes it.
+quant_cbam/libeuets_c.dylib
+quant_cbam/libeuets_c.so
+quant_cbam/euets_c.dll
+*.egg-info/
+build/

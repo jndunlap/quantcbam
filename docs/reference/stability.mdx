@@ -1,0 +1,190 @@
+---
+title: "API stability"
+description: "Which names you can build on: stable names keep their shape until a major version; experimental names may change in any minor release."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge> <Badge color="green" size="inline">C</Badge>
+
+Every public name of the Python package, the C library and the C++ interface is **stable** or **experimental**.
+
+- **Stable:** no breaking change without a major version. Before 1.0 the minor version plays that part, as in [Semantic Versioning](https://semver.org/): a stable name changes only from 0.1 to 0.2, never from 0.1.0 to 0.1.1, and the [changelog](https://github.com/jndunlap/quantcbam/blob/main/CHANGELOG.md) says how. A stable C struct keeps its size and field offsets.
+- **Experimental:** may change in any minor release. Its docstring and its reference section say so.
+
+Adding to a stable name, such as a new keyword argument with a default or a new field at the end of a Python result, is not a breaking change. A change to a [reading of the law](/rulebook) can change an answer without changing any name; the changelog lists every one.
+
+The six older Python scalar names in the [migration table](/quickstart#one-answer-or-many) are deprecated. They still have the stable compatibility guarantee and emit `DeprecationWarning`. Their shorter replacements and the deprecated top-level `*_array` calls are experimental.
+
+The list is kept in `python/quant_cbam/_stability.py`. A test fails if a public name has no status, a stable name disappears, a stable C struct changes layout, or this page disagrees with the list.
+
+## Python names
+
+| Name in `quant_cbam` | Status |
+| --- | --- |
+| `Auction` | stable |
+| `CertificatePrice` | stable |
+| `EngineError` | stable |
+| `holding_split` | stable |
+| `HoldingSplit` | stable |
+| `Import` | stable |
+| `InputError` | stable |
+| `InvalidInput` | stable |
+| `last_week_of_quarter` | stable |
+| `MissingAuction` | stable |
+| `MissingFixing` | stable |
+| `Obligation` | stable |
+| `price_in_force` | stable |
+| `QuantCbamError` | stable |
+| `repurchase_cap` | stable |
+| `required_holding` | stable |
+| `serialize` | stable |
+| `surrender_due` | stable |
+| `SurrenderDue` | stable |
+| `fixing` | experimental |
+| `Fixing` | experimental |
+| `holding` | experimental |
+| `holding_array` | experimental |
+| `last_week` | experimental |
+| `last_week_array` | experimental |
+| `order_valid` | experimental |
+| `prepare` | experimental |
+| `Prepared` | experimental |
+| `price` | experimental |
+| `price_array` | experimental |
+| `Published` | experimental |
+| `Refused` | experimental |
+| `repurchase` | experimental |
+| `repurchase_array` | experimental |
+| `schema` | experimental |
+| `split` | experimental |
+| `split_array` | experimental |
+| `split_lots` | experimental |
+| `surrender` | experimental |
+| `surrender_array` | experimental |
+| `working_day` | experimental |
+
+## C functions
+
+| Function | Status |
+| --- | --- |
+| `ets_abi_version` | stable |
+| `ets_engine_version` | stable |
+| `ets_holding_split` | stable |
+| `ets_holding_split_with_repurchases` | stable |
+| `ets_last_error` | stable |
+| `ets_last_error_json` | stable |
+| `ets_last_week_of_quarter` | stable |
+| `ets_price_in_force` | stable |
+| `ets_repurchase_cap` | stable |
+| `ets_required_holding` | stable |
+| `ets_surrender_due` | stable |
+| `ets_batch` | experimental |
+| `ets_batch_rows` | experimental |
+| `ets_disclosures` | experimental |
+| `ets_fixing` | experimental |
+| `ets_fixing_known` | experimental |
+| `ets_history` | experimental |
+| `ets_holding_columns` | experimental |
+| `ets_holding_updates` | experimental |
+| `ets_prepare` | experimental |
+| `ets_prepared_free` | experimental |
+| `ets_prepared_holding` | experimental |
+| `ets_prepared_query` | experimental |
+| `ets_prepared_query_rows` | experimental |
+| `ets_price_timing` | experimental |
+| `ets_price_windows` | experimental |
+| `ets_split_lots` | experimental |
+| `ets_statement` | experimental |
+
+## C structs
+
+| Struct | Status |
+| --- | --- |
+| `ets_auction` | stable |
+| `ets_certificate_price` | stable |
+| `ets_holding_split` | stable |
+| `ets_import` | stable |
+| `ets_surrender_due` | stable |
+| `ets_answer` | experimental |
+| `ets_balance` | experimental |
+| `ets_event` | experimental |
+| `ets_fixing_request` | experimental |
+| `ets_fixing_result` | experimental |
+| `ets_lot` | experimental |
+| `ets_observation` | experimental |
+| `ets_published` | experimental |
+| `ets_query` | experimental |
+| `ets_quote_timing` | experimental |
+| `ets_sale_dates` | experimental |
+
+## C++ names
+
+A class's members share its status. An overload of a stable function that takes an experimental type is experimental: `price_in_force` given an `AuctionHistory`, and `to_string` of a `FixingStatus`. Every other overload of a stable function takes only stable types.
+
+| Name in `qc::` | Status |
+| --- | --- |
+| `Auction` | stable |
+| `CertificatePrice` | stable |
+| `Date` | stable |
+| `engine_version` | stable |
+| `EngineError` | stable |
+| `Error` | stable |
+| `Eur` | stable |
+| `Calendar` | stable |
+| `holding_split` | stable |
+| `HoldingSplit` | stable |
+| `Import` | stable |
+| `InputError` | stable |
+| `InvalidInput` | stable |
+| `last_week_of_quarter` | stable |
+| `MissingAuction` | stable |
+| `MissingFixing` | stable |
+| `Obligation` | stable |
+| `price_in_force` | stable |
+| `PriceStatus` | stable |
+| `repurchase_cap` | stable |
+| `required_holding` | stable |
+| `surrender_due` | stable |
+| `SurrenderDue` | stable |
+| `to_string` | stable |
+| `View` | stable |
+| `AccountEvent` | experimental |
+| `AccountStatement` | experimental |
+| `Action` | experimental |
+| `AuctionHistory` | experimental |
+| `batch` | experimental |
+| `batch_rows` | experimental |
+| `Decision` | experimental |
+| `Event` | experimental |
+| `Explain` | experimental |
+| `explain` | experimental |
+| `fixing` | experimental |
+| `Fixing` | experimental |
+| `FixingIndex` | experimental |
+| `FixingStatus` | experimental |
+| `holding` | experimental |
+| `holding_array` | experimental |
+| `holding_columns` | experimental |
+| `holding_details` | experimental |
+| `HoldingColumns` | experimental |
+| `HoldingDetail` | experimental |
+| `HoldingQuery` | experimental |
+| `last_week` | experimental |
+| `Lot` | experimental |
+| `LotChoice` | experimental |
+| `Observation` | experimental |
+| `order_valid` | experimental |
+| `OrderValidity` | experimental |
+| `Portfolio` | experimental |
+| `prepare` | experimental |
+| `prepare_accounts` | experimental |
+| `Prepared` | experimental |
+| `Published` | experimental |
+| `Row` | experimental |
+| `split_lots` | experimental |
+| `working_day` | experimental |
+
+A class's members share its status, so every method of `Prepared` is experimental.
+
+## What 1.0 needs
+
+See [the README](https://github.com/jndunlap/quantcbam#api-stability-and-10).

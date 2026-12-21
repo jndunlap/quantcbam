@@ -1,0 +1,154 @@
+---
+title: "Find your last day to buy"
+description: "Find your last weekly decision before each quarter-end check, and make sure the payment clears in time."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+If you decide once a week and payment clears that day, find the last open day on your schedule through quarter end.
+
+<Info>
+**Scenario:** the importer decides on Fridays. The Commission's real 2027 holidays close Good Friday, 26 March, and 24 and 31 December ([Overview](/cookbook#the-scenario)).
+</Info>
+
+## You need
+
+- The [scenario files](/cookbook#the-scenario), saved next to your program.
+- Your decision weekday.
+- The Commission holidays.
+- How long your payment takes to clear.
+
+## Steps
+
+### 1. Check the Fridays before each quarter end
+
+A day is your last when every later weekly decision through quarter end falls on a holiday ([the convention](/concepts/last-week)). Skip closed days yourself.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import holidays
+
+fridays = ["2027-03-19", "2027-03-26", "2027-06-18", "2027-06-25",
+           "2027-09-17", "2027-09-24", "2027-12-17", "2027-12-24", "2027-12-31"]
+for day in fridays:
+    if day in holidays:
+        print(day, "closed")
+    else:
+        print(day, qc.last_week(day, holidays=holidays))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+#include "scenario.hpp"
+
+#include <algorithm>
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    const auto &holidays = scenario::holidays;
+    for (const char *text : {"2027-03-19", "2027-03-26", "2027-06-18", "2027-06-25", "2027-09-17",
+                             "2027-09-24", "2027-12-17", "2027-12-24", "2027-12-31"}) {
+        qc::Date day = qc::Date::parse(text);
+        if (std::find(holidays.begin(), holidays.end(), day) != holidays.end())
+            std::cout << text << " closed\n";
+        else
+            std::cout << text << " " << (qc::last_week_of_quarter(day, holidays) ? "True" : "False") << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-03-19 True
+2027-03-26 closed
+2027-06-18 False
+2027-06-25 True
+2027-09-17 False
+2027-09-24 True
+2027-12-17 True
+2027-12-24 closed
+2027-12-31 closed
+```
+
+### 2. Make sure the payment clears in time
+
+You pay the price in force when the payment clears. If the funds clear on or after the day the price changes, the platform cancels the request and returns the money ([date of purchase](/rulebook#date-of-purchase)). Check the days the 17 December payment might clear.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import auctions, holidays
+
+for cleared in ("2027-12-17", "2027-12-20", "2027-12-21"):
+    price = qc.price(auctions, cleared, holidays=holidays, typed=True)
+    print(cleared, price.value, price.week)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+#include "scenario.hpp"
+
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    for (const char *cleared : {"2027-12-17", "2027-12-20", "2027-12-21"}) {
+        auto price = qc::price_in_force(scenario::auctions, qc::Date::parse(cleared), scenario::calendar);
+        std::cout << cleared << " " << price.value << " " << price.week << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-12-17 90.50 2027-W49
+2027-12-20 90.50 2027-W49
+2027-12-21 92.00 2027-W50
+```
+
+## What it means
+
+- **The importer's last days are 19 March, 25 June, 24 September and 17 December.** Good Friday and the year-end closure each take a Friday away. On 19 March there's nothing to buy; on the others, buy the [61, 20 and 7](/cookbook/holding-at-quarter-end) the next check needs.
+- **On 17 December the money must clear by Monday 20 December.** From Tuesday 21 December the next week's price is on sale, so a later payment is returned.
+- **If your bank takes days,** send the money earlier, or treat the Friday before as your last day.
+
+## Variations
+
+### Without holidays, or on Mondays
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+print("No holidays, 2027-12-31:", qc.last_week("2027-12-31"))
+print("Mondays, 2027-03-22:", qc.last_week("2027-03-22", holidays=["2027-03-29"]))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    bool friday = qc::last_week_of_quarter(qc::Date{2027, 12, 31});
+    bool monday = qc::last_week_of_quarter(qc::Date{2027, 3, 22}, {qc::Date{2027, 3, 29}});
+    std::cout << "No holidays, 2027-12-31: " << (friday ? "True" : "False") << "\n";
+    std::cout << "Mondays, 2027-03-22: " << (monday ? "True" : "False") << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+No holidays, 2027-12-31: True
+Mondays, 2027-03-22: True
+```
+
+Without holidays, Friday 31 December is itself the last day. A Monday decider loses Easter Monday, 29 March, so its last Monday of the quarter is 22 March. Other weekdays: [Reference example](/reference/last-week-of-quarter#example).
+
+**Next:** [Time purchases with the lag strategy](/cookbook/lag-strategy)

@@ -1,0 +1,118 @@
+---
+title: "Validation"
+description: "What the model check and the Rust and Python tests establish about quantcbam, and how to run them."
+---
+
+These checks test the code against the [Rulebook](/rulebook).
+
+| Check | Proves |
+| --- | --- |
+| TLA+ price model (bounded) | Rounding, carry, publication and the last week of the quarter in every reachable state |
+| Rust against the price model's calendars | The day each price applies, for all 256 holiday patterns of a small calendar, and `last_week_of_quarter` for all 1,024 patterns of ten holidays |
+| Rust price rules against the model's markets | Same values, statuses, errors and receipts on 249,593 small markets. The count includes rule options that the public functions do not expose |
+| TLA+ account model (bounded) | Buying, the 50% holding, surrender, sell-back and cancellation in every reachable state |
+| Rust account against the account model | The same reachable states and steps in 12 small graphs (13 with `--deep`), and the same results in 15 scenarios (274 steps) |
+| Functions against the account | `surrender_due` and `repurchase_cap` agree over 7,776 cases. Another 720 lot histories check the quantities and dates from `holding_split` |
+| `holding_split` | Also Rust tests, and Python tests against a separate model of the split on 300 random lots. It has no TLA+ model: it adds no rule, only splits by the amount due and the sell-back cap |
+| Planted mistakes | 37 in the Rust account, 58 in the public functions, 21 in the models and 8 in progress checks, each caught |
+| Published 2026 prices | `fixing` gives the [Commission's published prices](https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism/price-cbam-certificates_en) for 2026 Q1–Q3 (EUR 75.36, 75.28, 82.32) on their publication days. It uses each quarter's auction totals from the EEX report, which are committed in place of the auction rows. A test you opt into with a local EEX export also checks which auctions count |
+| Python package | Ruff, strict mypy, tests, ≥90% coverage with branches counted; `ctypes` matches Rust |
+| C++ interface | The same expected values and refusals as the Python tests, in C++17 and C++20, static and shared, and under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer. The C header compiles as C89, C99 and C11, and a Rust test checks it against the engine's structs |
+
+Price model bounds: three days a week, at most three auction and publication rows ([how it's checked](https://github.com/jndunlap/quantcbam/blob/main/engine/reference/fixing.md#what-is-formally-checked)). Each clean account run must reach its recorded number of distinct states, from 47,806 to 4,061,708, so a model can't shrink unnoticed ([how it's checked](https://github.com/jndunlap/quantcbam/blob/main/engine/README.md#how-it-is-checked)).
+
+<img className="block dark:hidden" src="/images/checks-pipeline.svg" alt="Checks pipeline: the TLA+ model supplies test cases for the Rust engine; the Python package calls the Rust engine." />
+<img className="hidden dark:block" src="/images/checks-pipeline-dark.svg" alt="Checks pipeline: the TLA+ model supplies test cases for the Rust engine; the Python package calls the Rust engine." />
+
+## Run them yourself
+
+<Steps>
+<Step title="Clone the library">
+
+You need Python 3.9+, Rust 1.82+ and [`uv`](https://docs.astral.sh/uv/).
+
+```sh wrap
+git clone https://github.com/jndunlap/quantcbam
+cd quantcbam
+```
+
+</Step>
+<Step title="Check the engine">
+
+The fast checks skip the model.
+
+```sh wrap
+scripts/check-engine.sh --fast
+```
+
+The model rows need Java 11–21. The full check runs every row above except the Python and C++ rows:
+
+```sh wrap
+scripts/check-engine.sh
+```
+
+</Step>
+<Step title="Test the Python package">
+
+`EUETS_TOOLS` is a virtual environment **outside** the checkout. The script builds the library.
+
+```sh wrap
+export EUETS_TOOLS="$HOME/.venvs/quant_cbam-tools"
+uv venv "$EUETS_TOOLS"
+uv pip install --python "$EUETS_TOOLS" \
+    ruff mypy 'coverage>=7.10' hypothesis
+scripts/check-python.sh
+```
+
+</Step>
+<Step title="Test the C++ interface">
+
+You need a C and a C++ compiler. The script builds the library.
+
+```sh wrap
+scripts/check-cpp.sh
+```
+
+</Step>
+</Steps>
+
+## Local data checks
+
+On a private export of 2,984 auction rows from 2013–2026, a separate
+integer calculation matched 695 weekly averages. With no holiday or
+quiet-week assumptions, 33 missing weeks produced refusals. The Python
+audit checked 5,096 daily answers, including the first and last payable
+dates. The weekly replay is hypothetical. The quarterly check compared
+the first three 2026 averages with published controls.
+
+To repeat the checks, supply your own five-column CSV files. Keep the
+data outside the checkout. The audit prints totals only.
+
+```sh wrap
+scripts/bench-holding.sh --audit --auctions /local/history.csv
+cd engine
+EUETS_EEX_AUCTIONS_2026=/local/2026.csv cargo test -p euets-fixing --test eex -- --ignored reproduce_published_2026
+```
+
+The [audit instructions](https://github.com/jndunlap/quantcbam/blob/main/python/bench/README.md#independent-checks-with-local-data)
+describe the expected inputs and the separate synthetic importer checks.
+The audit cannot tell whether a week with one reported sale is missing another.
+
+## What it guarantees
+
+- **No look-ahead.** Later auctions are ignored ([details](/cookbook/lag-strategy#no-look-ahead)).
+- **No clock reads.** Only the date or quarter you give.
+- **Exact money.** In Python, `Decimal` or text in and `Decimal` out; in C++, `qc::Eur` in whole cents. No floats.
+- **No stale price.** A week can carry if all its auctions were cancelled or it is a [known auction-free week](/concepts/price-in-force#which-auctions-to-pass). Otherwise:
+  - a missing week on the path back from the week on sale, or an unpriced, uncancelled auction from an earlier week: `MissingAuction`;
+  - a history that starts late, is empty or has no priced auction: `MissingFixing` (`auctions_missing`). Fetch more data.
+
+## What quantcbam does not do
+
+- Fetch market data, or spot a partial week. Pass the full history.
+- Forecast prices or read futures. For a hedge, quantcbam gives the notional (certificates at each quarter end and at surrender), the fixing with its source week, and the dates. EUA futures prices, funding and the hedge itself are yours.
+- Cover electricity or hydrogen.
+- Apply live weekly prices to 2026 emissions. Use `fixing` for a 2026 quarterly average. January 2027 weekly quotes are available for analysis. Platform sales open on 1 February 2027.
+- Give legal advice. [The last week](/concepts/last-week) is a convention.
+
+**Previous:** [Glossary](/glossary) · **Next:** [Rulebook](/rulebook)

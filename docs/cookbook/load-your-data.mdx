@@ -1,0 +1,194 @@
+---
+title: "Load your data"
+description: "Check one importer's shipment and auction files before using them to plan purchases."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+Before buying, check your CSV reader against the sample shipment totals and auction prices.
+
+<Info>
+**Scenario:** the steel importer has four shipments in 2027 and needs the price for 14 April.
+</Info>
+
+## You need
+
+- Save [`scenario.py` or `scenario.hpp`](/cookbook#the-scenario) beside your program.
+- For [imports](/reference/types#import), use `date,mass_kg,certificates`.
+- For [auctions](/reference/types#auction), use `date,clearing_price,volume`. Keep EUR prices as text.
+
+## Steps
+
+### 1. Check the shipment totals
+
+Write the sample shipments to an in-memory CSV, then read them back. The C++ reader assumes unquoted fields.
+
+<CodeGroup>
+```python Python wrap
+from csv import DictReader, writer
+from io import StringIO
+import quant_cbam as qc
+from scenario import imports
+
+csv = StringIO()
+csv.write("date,mass_kg,certificates\n")
+writer(csv).writerows((r.date, r.mass_kg, r.certificates) for r in imports)
+csv.seek(0)
+goods = qc.Obligation(DictReader(csv))
+print("Shipments", len(goods.imports))
+print("Net kg", sum(row.mass_kg for row in goods.imports))
+print("Import certificates", sum(row.certificates for row in goods.imports))
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::stringstream csv;
+    csv << "date,mass_kg,certificates\n";
+    for (const auto &r : scenario::imports)
+        csv << r.date << ',' << r.mass_kg << ',' << r.certificates << '\n';
+    std::string header;
+    std::getline(csv, header);
+    std::vector<qc::Import> imports;
+    std::string day, mass, base;
+    while (std::getline(csv, day, ',')) {
+        std::getline(csv, mass, ',');
+        std::getline(csv, base);
+        imports.push_back({qc::Date::parse(day), std::stoll(mass), std::stoll(base)});
+    }
+    long long kg = 0, total = 0;
+    for (const auto &row : imports) {
+        kg += row.mass_kg;
+        total += row.certificates;
+    }
+    std::cout << "Shipments " << imports.size() << "\n"
+              << "Net kg " << kg << "\nImport certificates " << total << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Shipments 4
+Net kg 83000
+Import certificates 175
+```
+
+### 2. Check the auction prices
+
+Use these two rows as `auctions.csv` and price a purchase on 14 April.
+
+<CodeGroup>
+```python Python wrap
+from csv import DictReader
+from io import StringIO
+import quant_cbam as qc
+from scenario import holidays
+
+csv = StringIO("""date,clearing_price,volume
+2027-04-06,80.00,1000
+2027-04-08,84.00,3000
+""")
+auctions = list(DictReader(csv))
+print("Auctions", len(auctions))
+price = qc.price(auctions, "2027-04-14", holidays=holidays, typed=True)
+print("2027-04-14 EUR", price.value)
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <iostream>
+#include <sstream>
+#include <string>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::istringstream csv(R"(date,clearing_price,volume
+2027-04-06,80.00,1000
+2027-04-08,84.00,3000
+)");
+    std::string header;
+    std::getline(csv, header);
+    qc::AuctionHistory auctions;
+    std::string day, price, volume;
+    while (std::getline(csv, day, ',')) {
+        std::getline(csv, price, ',');
+        std::getline(csv, volume);
+        auctions.push_back({qc::Date::parse(day), qc::Eur::parse(price), std::stoll(volume)});
+    }
+    auto result = qc::price_in_force(auctions, qc::Date{2027, 4, 14}, scenario::calendar);
+    std::cout << "Auctions " << auctions.size() << "\n"
+              << "2027-04-14 EUR " << result.value << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Auctions 2
+2027-04-14 EUR 83.00
+```
+
+For files on disk, replace the in-memory setup with `with open("imports.csv", newline="") as csv:` or [`std::ifstream`](/reference/cpp-conventions#reading-a-csv). Read the rows inside the block. Repeat for `auctions.csv`.
+
+<Accordion title="Map auction export columns in Python">
+
+For a CSV of successful auctions, map the headings explicitly. This synthetic example uses two platforms on the same date. Keep the price as text and volume in whole allowances.
+
+```python
+from csv import DictReader
+from io import StringIO
+import quant_cbam as qc
+
+data = StringIO("""Date,Country,Auction Price €/tCO2,Auction Volume tCO2
+2027-04-06,EU,80.00,1000
+2027-04-06,DE,84.00,3000
+""")
+auctions = [
+    qc.Auction(row["Date"], row["Auction Price €/tCO2"],
+               int(row["Auction Volume tCO2"]), auction=row["Country"])
+    for row in DictReader(data)
+]
+print(qc.price(auctions, "2027-04-14", typed=True).value)
+```
+
+```text Output
+83.00
+```
+
+If your heading is `Zone`, use `row["Zone"]` instead. Each label must fit in seven UTF-8 bytes and distinguish the auctions on that date. If two auctions share a country, assign distinct short IDs. For files with cancellations, keep those rows and [flag them explicitly](/reference/types#auction).
+</Accordion>
+
+<Accordion title="Use pandas DataFrames instead">
+
+With pandas installed, pass both DataFrames directly. Skip `read_csv` if you already have them.
+
+```python
+import pandas as pd
+import quant_cbam as qc
+
+imports = pd.read_csv("imports.csv")
+auctions = pd.read_csv("auctions.csv", dtype={"clearing_price": str})
+print(qc.holding(imports, "2027-12-31", supplied=True))
+print(qc.price(auctions, "2027-04-14", typed=True).value)
+```
+
+With the sample data, expect `88` and `83.00`.
+</Accordion>
+
+## What it means
+
+Check the four shipments total **83,000 kg** and **175** import certificates. If the price differs from **EUR 83.00**, check the volumes. The 8 April auction carries three times the weight of 6 April.
+
+## Variations
+
+- For a cancelled auction, add a [`cancelled` column](/reference/types#auction). In C++, read the blank price as [`std::nullopt`](/reference/cpp-conventions#reading-a-csv) and set `cancelled = true`.
+- If a row fails, [check the error details](/reference/errors#invalidinput) for the table, row and any column named.
+
+**Next:** [Price a purchase](/cookbook/price-on-a-day)

@@ -1,0 +1,149 @@
+---
+title: "The last week of the quarter"
+description: "When a weekly buying decision is the last that can buy before the quarter-end check, and how Commission holidays move it."
+---
+
+**For a price lock:** this is the latest weekly purchase that counts for a quarter end, so it bounds when the hedge comes off.
+
+Is a weekly decision on `as_of` your last chance to buy before the quarter-end check of the [50% rule](/concepts/fifty-percent-rule)?
+
+## The decision-day convention
+
+With same-day clearing, yes if every later weekly decision day (`as_of` + 7, + 14, …) up to and including the quarter-end day is a Commission holiday you pass. With no holidays, that's the quarter-end day and the six days before it. A weekly schedule lands there exactly once. Weekends count.
+
+```python wrap
+import quant_cbam as qc
+
+print("2027-03-24", qc.last_week("2027-03-24"))
+print("2027-03-25", qc.last_week("2027-03-25"))
+for day in ("2027-06-17", "2027-06-24", "2027-07-01"):
+    print(day, qc.last_week(day))
+```
+
+```text Output wrap
+2027-03-24 False
+2027-03-25 True
+2027-06-17 False
+2027-06-24 True
+2027-07-01 False
+```
+
+<Note>
+A convention, not a rule. Decide more often and it's True on several days. Decide less often and you can miss it.
+</Note>
+
+<Accordion title="How does the weekly schedule affect the result?">
+
+Whichever weekday you decide on, exactly one decision falls in the last seven days before the check. A Thursday decider's is 24 June; a Wednesday decider's is 30 June itself.
+
+```python wrap
+import quant_cbam as qc
+
+for day in ("2027-06-24", "2027-06-30"):
+    print(day, qc.last_week(day))
+```
+
+```text Output wrap
+2027-06-24 True
+2027-06-30 True
+```
+
+A weekend schedule works the same way: Saturday 26 June is the last, Saturday 19 June is not.
+
+```python wrap
+import quant_cbam as qc
+
+for saturday in ("2027-06-19", "2027-06-26"):
+    print(saturday, qc.last_week(saturday))
+```
+
+```text Output wrap
+2027-06-19 False
+2027-06-26 True
+```
+
+A fortnightly schedule can skip it.
+
+```python wrap
+import quant_cbam as qc
+
+for day in ("2027-06-23", "2027-07-07"):
+    print(day, qc.last_week(day))
+```
+
+```text Output wrap
+2027-06-23 False
+2027-07-07 False
+```
+
+</Accordion>
+
+## Holidays
+
+Pass `holidays=`. None are assumed.
+
+- One closed week in between doesn't make an earlier week the last.
+- `as_of` itself isn't checked. Drop closed days from your schedule first.
+
+```python wrap
+import quant_cbam as qc
+
+day = "2027-12-24"
+closed = ["2027-12-31"]
+print("Normal week", qc.last_week(day))
+earlier = qc.last_week(day, holidays=closed)
+print("With holiday", earlier)
+```
+
+```text Output wrap
+Normal week False
+With holiday True
+```
+
+A made-up calendar where only 31 December is closed. The real 2027 list closes 24 December too: see "What if several Fridays are holidays?" below.
+
+<img className="block dark:hidden" src="/images/last-week.svg" alt="Hypothetical calendar of the last days of December 2027: if Friday 31 December is the only holiday, Friday 24 December becomes the last decision day of the quarter." />
+<img className="hidden dark:block" src="/images/last-week-dark.svg" alt="Hypothetical calendar of the last days of December 2027: if Friday 31 December is the only holiday, Friday 24 December becomes the last decision day of the quarter." />
+
+Before 2027 it is always False.
+
+<Accordion title="What if several Fridays are holidays?">
+
+One closed Friday isn't enough. On 17 December, 24 or 31 December is still ahead.
+
+```python wrap
+import quant_cbam as qc
+
+for closed in (["2027-12-24"], ["2027-12-31"]):
+    print(closed, qc.last_week("2027-12-17", holidays=closed))
+```
+
+```text Output wrap
+['2027-12-24'] False
+['2027-12-31'] False
+```
+
+Both closed: the deadline moves two weeks earlier. That is the real 2027 calendar: the Commission is closed from 23 to 31 December ([Commission Decision C/2025/4102](http://data.europa.eu/eli/C/2025/4102/oj)), so a Friday decider's last day is 17 December ([Find your last day to buy](/cookbook/last-chance-to-buy)).
+
+```python wrap
+import quant_cbam as qc
+
+closed = ["2027-12-24", "2027-12-31"]
+print(qc.last_week("2027-12-17", holidays=closed))
+```
+
+```text Output wrap
+True
+```
+
+</Accordion>
+
+## Allow for payment time
+
+Pass `fill_lag` in Commission working days. With a two-day lag, a Tuesday decision on 30 March 2027 clears on 1 April and misses the check. The last Tuesday is 23 March.
+
+An order must be placed and paid while the same weekly price is on sale, or the platform cancels it (C(2026) 8367 Art. 13(1); [`order_valid`](/reference/batches#order_valid)). With a lag, `last_week` places each decision's order on the first day it is valid: the decision day, or the first later working day whose payment stays in that day's sale window ([reading R-26](/readings#r-26-an-order-held-back-to-its-sale-window)). A Monday 29 March 2027 decision paid two days later would cross Tuesday's new price, so its order waits for Tuesday and clears on 1 April: too late. The last Monday is 22 March, with the order placed on Tuesday 23rd.
+
+Every parameter: [`last_week_of_quarter` reference](/reference/last-week-of-quarter).
+
+**Previous:** [The 50% rule](/concepts/fifty-percent-rule) · **Next:** [Glossary](/glossary)

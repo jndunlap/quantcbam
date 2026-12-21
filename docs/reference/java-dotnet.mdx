@@ -1,0 +1,282 @@
+---
+title: "Java and .NET"
+sidebarTitle: "Java and .NET"
+description: "Call the C library from Java (the Foreign Function and Memory API) or .NET (P/Invoke): the ABI check, two calls and a refusal."
+---
+
+<Badge color="green" size="inline">C</Badge>
+
+There is no Java or .NET package. Both can call the C library, `libeuets_c`, that Python and C++ load. This page shows how, with the same answers as the [holding_split](/reference/holding-split) and [price_in_force](/reference/price-in-force) examples. It uses only [stable](/reference/stability) C functions and structs. The lot has 18 certificates left after two earlier sell-backs from its purchase year.
+
+The struct layouts and function signatures below are copied from `cpp/include/quant_cbam.h`. A test in `python/tests/test_java_dotnet.py` checks every field's offset and size, each struct's size and every argument type on this page against the header's layout. Where a JDK is installed, the test also compiles and runs the Java example against the library and compares what it prints. The C# example is checked for layout and signatures only.
+
+## Before you start
+
+- **Build the library**: `scripts/build-python.sh` builds `libeuets_c.dylib` (macOS) or `libeuets_c.so` (Linux) into `python/quant_cbam/`. On Windows it is `euets_c.dll`.
+- **64-bit only.** `size_t` is passed as a 64-bit integer.
+- **Check the ABI first.** Call `ets_abi_version()` before anything else. The major version (high 16 bits) must equal the one you wrote against, and the minor (low 16 bits) must be at least it.
+- **Read errors on the same thread, straight away.** Every function returns `ETS_OK` (0) or an error status, and `ets_last_error_json()` describes the last error on the calling OS thread. Read it right after the call that failed. Java virtual threads can move between OS threads when they block, so make no blocking call in between.
+- **Units**: dates are `YYYYMMDD` integers, money is EUR micros (whole cents), certificates are whole numbers. `declared = -1` means not given. A NULL `no_auction_weeks` means the default calendar; a non-NULL empty array means none.
+
+## Calling from Java
+
+Java 22 or later (the Foreign Function and Memory API). Run with `--enable-native-access=ALL-UNNAMED` and `QUANT_CBAM_LIBRARY` set to the library's path.
+
+```java QuantCbam.java wrap
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.MemoryLayout;
+import java.lang.foreign.MemoryLayout.PathElement;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.StructLayout;
+import java.lang.foreign.SymbolLookup;
+import java.lang.invoke.MethodHandle;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+public class QuantCbam {
+    // Copied from quant_cbam.h. Every field is naturally aligned, so there is no padding.
+    static final StructLayout AUCTION = MemoryLayout.structLayout(
+        JAVA_INT.withName("date"),
+        JAVA_INT.withName("status"),
+        JAVA_LONG.withName("price_micros"),
+        JAVA_LONG.withName("volume_t"),
+        MemoryLayout.sequenceLayout(8, JAVA_BYTE).withName("platform"));
+    static final StructLayout IMPORT = MemoryLayout.structLayout(
+        JAVA_INT.withName("date"),
+        JAVA_INT.withName("reserved"),
+        JAVA_LONG.withName("mass_kg"),
+        JAVA_LONG.withName("certificates"));
+    static final StructLayout CERTIFICATE_PRICE = MemoryLayout.structLayout(
+        JAVA_LONG.withName("value_micros"),
+        JAVA_INT.withName("status"),
+        JAVA_INT.withName("week_start"),
+        MemoryLayout.sequenceLayout(16, JAVA_BYTE).withName("week"),
+        JAVA_INT.withName("source_week_start"),
+        JAVA_INT.withName("reserved"),
+        MemoryLayout.sequenceLayout(16, JAVA_BYTE).withName("source_week"));
+    static final StructLayout HOLDING_SPLIT = MemoryLayout.structLayout(
+        JAVA_LONG.withName("surrendered"),
+        JAVA_LONG.withName("refundable"),
+        JAVA_LONG.withName("at_risk"),
+        JAVA_INT.withName("surrender_by"),
+        JAVA_INT.withName("sell_back_by"),
+        JAVA_INT.withName("at_risk_until"),
+        JAVA_INT.withName("cancelled_on"),
+        JAVA_LONG.withName("reserved"));
+
+    static final Linker LINKER = Linker.nativeLinker();
+    static final SymbolLookup LIBRARY =
+        SymbolLookup.libraryLookup(Path.of(System.getenv("QUANT_CBAM_LIBRARY")), Arena.global());
+
+    static MethodHandle function(String name, FunctionDescriptor descriptor) {
+        return LINKER.downcallHandle(LIBRARY.find(name).orElseThrow(), descriptor);
+    }
+
+    // uint32_t ets_abi_version(void);
+    static final MethodHandle ABI_VERSION = function("ets_abi_version", FunctionDescriptor.of(JAVA_INT));
+    // const char *ets_last_error_json(void);
+    static final MethodHandle LAST_ERROR_JSON = function("ets_last_error_json", FunctionDescriptor.of(ADDRESS));
+    // ets_status ets_price_in_force(const ets_auction *auctions, size_t auction_count, int32_t as_of,
+    //     const int32_t *holidays, size_t holiday_count,
+    //     const int32_t *no_auction_weeks, size_t no_auction_week_count, ets_certificate_price *out);
+    static final MethodHandle PRICE_IN_FORCE = function("ets_price_in_force", FunctionDescriptor.of(JAVA_INT,
+        ADDRESS, JAVA_LONG, JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG, ADDRESS));
+    static long at(StructLayout layout, String field) {
+        return layout.byteOffset(PathElement.groupElement(field));
+    }
+
+    static String text(MemorySegment segment, long offset, int size) {
+        byte[] bytes = segment.asSlice(offset, size).toArray(JAVA_BYTE);
+        int length = 0;
+        while (length < size && bytes[length] != 0) length++;
+        return new String(bytes, 0, length, StandardCharsets.US_ASCII);
+    }
+
+    static String lastErrorJson() throws Throwable {
+        MemorySegment json = (MemorySegment) LAST_ERROR_JSON.invokeExact();
+        return json.reinterpret(Long.MAX_VALUE).getString(0);
+    }
+
+    static void check(int status) throws Throwable {
+        if (status != 0) throw new IllegalStateException(lastErrorJson());
+    }
+
+    static void auction(MemorySegment auctions, long index, int date, long priceMicros, long volume) {
+        MemorySegment row = auctions.asSlice(index * AUCTION.byteSize(), AUCTION.byteSize());
+        row.set(JAVA_INT, at(AUCTION, "date"), date);
+        row.set(JAVA_LONG, at(AUCTION, "price_micros"), priceMicros);
+        row.set(JAVA_LONG, at(AUCTION, "volume_t"), volume);
+        byte[] platform = "EU".getBytes(StandardCharsets.US_ASCII);  // up to 7 bytes, NUL-padded
+        MemorySegment.copy(MemorySegment.ofArray(platform), 0, row, at(AUCTION, "platform"), platform.length);
+    }
+
+    public static void main(String[] args) throws Throwable {
+        int version = (int) ABI_VERSION.invokeExact();
+        if (version >> 16 != 4 || (version & 0xFFFF) < 13) {
+            throw new IllegalStateException("libeuets_c is " + (version >> 16) + "." + (version & 0xFFFF)
+                + "; this code needs 4.13 or a later 4.x");
+        }
+        try (Arena arena = Arena.ofConfined()) {  // allocations start zeroed: reserved fields stay 0
+            MemorySegment auctions = arena.allocate(AUCTION, 2);
+            auction(auctions, 0, 20270302, 75_200_000L, 1000);
+            auction(auctions, 1, 20270304, 76_100_000L, 3000);
+            MemorySegment price = arena.allocate(CERTIFICATE_PRICE);
+            check((int) PRICE_IN_FORCE.invokeExact(auctions, 2L, 20270310,
+                MemorySegment.NULL, 0L, MemorySegment.NULL, 0L, price));
+            String[] statuses = {"", "computed", "published", "carried", "partial", "", "reconstructed"};
+            System.out.println("price " + BigDecimal.valueOf(price.get(JAVA_LONG, at(CERTIFICATE_PRICE, "value_micros")), 6).setScale(2)
+                + " " + statuses[price.get(JAVA_INT, at(CERTIFICATE_PRICE, "status"))]
+                + " " + text(price, at(CERTIFICATE_PRICE, "week"), 16));
+
+            MemorySegment imports = arena.allocate(IMPORT, 1);
+            imports.set(JAVA_INT, at(IMPORT, "date"), 20270201);
+            imports.set(JAVA_LONG, at(IMPORT, "mass_kg"), 60_000L);
+            imports.set(JAVA_LONG, at(IMPORT, "certificates"), 10L);
+            MemorySegment lot = arena.allocate(HOLDING_SPLIT);
+            MethodHandle split = function("ets_holding_split_with_repurchases", FunctionDescriptor.of(JAVA_INT,
+                ADDRESS, JAVA_LONG, JAVA_INT, JAVA_LONG, JAVA_INT, JAVA_LONG, JAVA_LONG, ADDRESS));
+            check((int) split.invokeExact(imports, 1L, 2027, 18L, 20270301, -1L, 2L, lot));
+            System.out.println("surrender " + lot.get(JAVA_LONG, at(HOLDING_SPLIT, "surrendered"))
+                + " by " + lot.get(JAVA_INT, at(HOLDING_SPLIT, "surrender_by")));
+            System.out.println("sell back " + lot.get(JAVA_LONG, at(HOLDING_SPLIT, "refundable"))
+                + " by " + lot.get(JAVA_INT, at(HOLDING_SPLIT, "sell_back_by")));
+            System.out.println("at risk " + lot.get(JAVA_LONG, at(HOLDING_SPLIT, "at_risk"))
+                + " cancelled on " + lot.get(JAVA_INT, at(HOLDING_SPLIT, "cancelled_on")));
+
+            // The day of the first auction: no week before it has a price yet.
+            int status = (int) PRICE_IN_FORCE.invokeExact(auctions, 2L, 20270302,
+                MemorySegment.NULL, 0L, MemorySegment.NULL, 0L, price);
+            Matcher rule = Pattern.compile("\"rule\":\"([^\"]*)\"").matcher(lastErrorJson());
+            System.out.println("refused: status " + status + ", rule " + (rule.find() ? rule.group(1) : "none"));
+        }
+    }
+}
+```
+
+```text Prints wrap
+price 75.88 computed 2027-W09
+surrender 10 by 20280930
+sell back 3 by 20281031
+at risk 5 cancelled on 20291101
+refused: status 3, rule Article 21(1)
+```
+
+## Calling from .NET
+
+C# on .NET 6 or later. `DllImport("euets_c")` finds `euets_c.dll`, `libeuets_c.so` or `libeuets_c.dylib` beside the program or on the library path.
+
+```csharp Program.cs wrap
+using System;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+
+uint version = Native.ets_abi_version();
+if (version >> 16 != 4 || (version & 0xFFFF) < 13)
+    throw new InvalidOperationException($"libeuets_c is {version >> 16}.{version & 0xFFFF}; this code needs 4.13 or a later 4.x");
+
+var auctions = new[] {
+    new EtsAuction { Date = 20270302, PriceMicros = 75_200_000, VolumeT = 1000, Platform = "EU" },
+    new EtsAuction { Date = 20270304, PriceMicros = 76_100_000, VolumeT = 3000, Platform = "EU" },
+};
+Check(Native.ets_price_in_force(auctions, 2, 20270310, null, 0, null, 0, out EtsCertificatePrice price));
+string[] statuses = { "", "computed", "published", "carried", "partial", "", "reconstructed" };
+Console.WriteLine($"price {(price.ValueMicros / 1_000_000m).ToString("0.00", CultureInfo.InvariantCulture)} {statuses[price.Status]} {price.Week}");
+
+var imports = new[] { new EtsImport { Date = 20270201, MassKg = 60_000, Certificates = 10 } };
+Check(Native.ets_holding_split_with_repurchases(imports, 1, 2027, 18, 20270301, -1, 2, out EtsHoldingSplit lot));
+Console.WriteLine($"surrender {lot.Surrendered} by {lot.SurrenderBy}");
+Console.WriteLine($"sell back {lot.Refundable} by {lot.SellBackBy}");
+Console.WriteLine($"at risk {lot.AtRisk} cancelled on {lot.CancelledOn}");
+
+// The day of the first auction: no week before it has a price yet.
+int status = Native.ets_price_in_force(auctions, 2, 20270302, null, 0, null, 0, out _);
+using var error = JsonDocument.Parse(LastErrorJson());
+string rule = error.RootElement.TryGetProperty("rule", out var r) ? r.GetString()! : "none";
+Console.WriteLine($"refused: status {status}, rule {rule}");
+
+static string LastErrorJson() => Marshal.PtrToStringUTF8(Native.ets_last_error_json())!;
+
+static void Check(int status)
+{
+    if (status != 0) throw new InvalidOperationException(LastErrorJson());
+}
+
+// Copied from quant_cbam.h. Every field is naturally aligned, so Sequential needs no padding.
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+struct EtsAuction
+{
+    public int Date;
+    public int Status;
+    public long PriceMicros;
+    public long VolumeT;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 8)] public string Platform;  // up to 7 bytes
+}
+
+[StructLayout(LayoutKind.Sequential)]
+struct EtsImport
+{
+    public int Date;
+    public int Reserved;
+    public long MassKg;
+    public long Certificates;
+}
+
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+struct EtsCertificatePrice
+{
+    public long ValueMicros;
+    public int Status;
+    public int WeekStart;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 16)] public string Week;
+    public int SourceWeekStart;
+    public int Reserved;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 16)] public string SourceWeek;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+struct EtsHoldingSplit
+{
+    public long Surrendered;
+    public long Refundable;
+    public long AtRisk;
+    public int SurrenderBy;
+    public int SellBackBy;
+    public int AtRiskUntil;
+    public int CancelledOn;
+    public long Reserved;
+}
+
+static class Native
+{
+    const string Library = "euets_c";
+
+    [DllImport(Library)] public static extern uint ets_abi_version();
+    [DllImport(Library)] public static extern IntPtr ets_last_error_json();
+    [DllImport(Library)] public static extern int ets_price_in_force(
+        [In] EtsAuction[] auctions, nuint auction_count, int as_of,
+        int[]? holidays, nuint holiday_count,
+        int[]? no_auction_weeks, nuint no_auction_week_count,
+        out EtsCertificatePrice result);
+    [DllImport(Library)] public static extern int ets_holding_split_with_repurchases(
+        [In] EtsImport[] imports, nuint import_count, int year,
+        long quantity, int bought, long declared, long repurchased,
+        out EtsHoldingSplit result);
+}
+```
+
+It prints the same five lines as the Java example.
+
+## Other functions
+
+Every C function and struct is declared in `cpp/include/quant_cbam.h`, with its units in the comments. The [stability page](/reference/stability) says which are stable. To call another function, copy its struct the same way: every field in the header is naturally aligned, so a sequential layout with no packing matches it.

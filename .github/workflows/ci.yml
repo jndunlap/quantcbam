@@ -1,0 +1,167 @@
+# The checks every push and pull request must pass. Windows, including the MSVC C++ build,
+# is added once it passes.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Match workspace.package.rust-version in engine/Cargo.toml.
+  RUSTUP_TOOLCHAIN: '1.82.0'
+
+# The scripts are bash; Windows runners have Git Bash.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  engine:
+    name: Engine (${{ matrix.os }})
+    strategy: &platforms
+      fail-fast: false
+      matrix:
+        # Windows (windows-latest) joins once its engine and Python jobs pass.
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &rust
+        name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+      - &cargo-cache
+        name: Cache Cargo builds
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git/db
+            engine/target/debug
+            engine/target/release
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ github.job }}-${{ hashFiles('engine/Cargo.lock', 'engine/Cargo.toml', 'engine/crates/**') }}
+      - name: Check formatting and lints
+        if: runner.os == 'Linux'
+        working-directory: engine
+        run: |
+          rustup component add rustfmt clippy --toolchain "$RUSTUP_TOOLCHAIN"
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+      - name: Test the Rust workspace
+        working-directory: engine
+        run: cargo test --locked
+
+  python:
+    name: Python (${{ matrix.os }})
+    strategy: *platforms
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *rust
+      - *cargo-cache
+      - &uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: '0.14.0'
+          enable-cache: true
+          cache-dependency-glob: .github/workflows/ci.yml
+          cache-suffix: ${{ github.job }}
+      - name: Lint, type-check and test on Python 3.12 and 3.9
+        env:
+          EUETS_TOOLS: ${{ runner.temp }}/euets-tools
+        run: |
+          uv venv --python 3.12 "$EUETS_TOOLS"
+          uv pip install --python "$EUETS_TOOLS" ruff==0.17.8 mypy==2.5.0 'coverage>=7.10' hypothesis numpy pandas polars pyarrow
+          uv python install 3.9
+          scripts/check-python.sh
+
+  cpp:
+    name: C and C++
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *rust
+      - *cargo-cache
+      # Clang's ThreadSanitizer fails to start under high mmap randomisation.
+      - name: Lower mmap randomisation for ThreadSanitizer
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Check C, C++, sanitizers and shared linking
+        env:
+          CC: clang
+          CXX: clang++
+        run: scripts/check-cpp.sh
+
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *rust
+      - *cargo-cache
+      - *uv
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Build the library and install NumPy
+        run: |
+          scripts/build-python.sh
+          uv venv --python 3.12 "$RUNNER_TEMP/docs"
+          uv pip install --python "$RUNNER_TEMP/docs" numpy
+      - name: Check examples and unit tests
+        working-directory: docs
+        env:
+          CXX: clang++
+        run: |
+          python="$RUNNER_TEMP/docs/bin/python"
+          # Missing prerequisites would otherwise skip examples.
+          "$python" -c "import numpy"
+          command -v "$CXX"
+          test -s ../engine/target/release/libeuets_c.a
+          "$python" scripts/check-docs.py
+          "$python" -m unittest discover -s scripts
+      - name: Check links
+        working-directory: docs
+        run: npx --yes mint@4.3.202 broken-links
+
+  models:
+    name: TLA+ and engine comparisons
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - *checkout
+      - *rust
+      - *node
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      # The scripts validate their own cache keys. Exclude multi-GB graph dumps.
+      - name: Cache model checks
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: engine/target/check-cache
+          key: models-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('engine/**', 'scripts/**') }}
+          restore-keys: |
+            models-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-
+      - name: Run the default engine checks
+        env:
+          JOBS: '2'
+        run: |
+          scripts/fetch-tools.sh
+          scripts/check-engine.sh

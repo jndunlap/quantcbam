@@ -1,0 +1,255 @@
+---
+title: "Readings of open law"
+description: "Every point where the CBAM texts leave a choice and quantcbam makes one, numbered for a compliance team to sign off line by line."
+---
+
+Where the texts are open, quantcbam picks one reading and uses it everywhere. Each reading has a number, R-1 to R-26, that never changes or gets reused. For each one, this page gives:
+
+- **Reading:** what quantcbam does;
+- **Text:** the article that leaves the point open;
+- **Alternative:** the other reading a lawyer could take;
+- **If the alternative held:** which answers would change, and how;
+- **Calls:** the functions whose answers depend on it;
+- **Sign-off:** for your compliance team.
+
+Answers name the readings they depend on. An explanation (`explain=True`) and a refusal's error `detail` carry `readings`, for example `"R-6, R-18"`, beside `rule` and `rule_url`. `CertificatePrice`, `SurrenderDue` and `HoldingSplit` carry them as the class attribute `readings`, and so do their C++ structs and `qc::OrderValidity`.
+
+A change to any reading is listed under **Readings of the law** in the [changelog](https://github.com/jndunlap/quantcbam/blob/main/CHANGELOG.md), even when no function changes. A sign-off holds for the release it names.
+
+The engine's own records of these points are [`fixing.md`, OPEN points](https://github.com/jndunlap/quantcbam/blob/main/engine/reference/fixing.md#open-points) (R-1 to R-10) and [`account.md`, sections 4 and 10](https://github.com/jndunlap/quantcbam/blob/main/engine/reference/account.md#10-assumptions-and-limits) (R-11 to R-25), and its payment timing (R-26). The [rulebook](/rulebook#open-points) summarises them. Section 10 also records limits of scope that are not readings: no penalty assessment (Art. 26(4a)), no authorisation steps (Arts. 5 and 17), no review of supplied bases (Arts. 6, 9, 19, 22 and 31), and Art. 24(3) disputes.
+
+Abbreviations: Reg. is Regulation (EU) 2023/956; IR is Implementing Regulation (EU) 2025/2548; DR is Delegated Regulation (EU) 2023/2830.
+
+## R-1. A price exactly on half a cent
+
+**Reading:** rounds half a cent up.
+**Text:** IR Art. 5(4): "rounded up or down to the nearest cent", without saying which way at a tie.
+**Alternative:** round half to even.
+**If the alternative held:** a weekly price exactly on half a cent would be one cent lower half the time. None of the published 2026 prices is near a tie.
+**Calls:** `price_in_force`, `price`, `price_array`, `fixing`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-2. A week whose auctions were all cancelled
+
+**Reading:** treated as a week without auctions, so it carries the last price (status `carried`, with the reason recorded).
+**Text:** Reg. Art. 21(1), second subparagraph, covers weeks "in which no auctions are scheduled", not weeks whose scheduled auctions were cancelled.
+**Alternative:** refuse such a week: no price.
+**If the alternative held:** a week of only cancelled auctions would raise an error instead of carrying a price.
+**Calls:** `price_in_force`, `price`, `price_array`, `fixing`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-3. The first weekly price
+
+**Reading:** the first weekly period is 2026-W53 cut to 1–3 January 2027, with its price `reconstructed` from the last 2026 week with auctions. It is not an official price.
+**Text:** IR Art. 5(1) starts weekly pricing on 1 January 2027; IR Art. 1(6) keeps December on the quarterly regime; neither says how to label the cut week. Reg. Art. 21(1) refers to the last week's prices without a cutoff.
+**Alternative:** count the whole ISO week (December twice), or skip 1–3 January; or refuse to carry a 2026 price into 2027.
+**If the alternative held:** the price of the first days of 2027 would differ or be refused.
+**Calls:** `price_in_force`, `price`, `price_array`, `fixing`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-4. "Since the last calculation"
+
+**Reading:** takes the auctions dated inside the week (or, in 2026, the quarter).
+**Text:** IR Arts. 1(3) and 5(2) take auctions "since the last calculation".
+**Alternative:** take every auction result received since the previous calculation.
+**If the alternative held:** only a result reaching the Commission late would move to a different week.
+**Calls:** `price_in_force`, `price`, `price_array`, `fixing`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-5. The base act against the implementing act
+
+**Reading:** follows the IR: a volume-weighted average over the common platform and the opt-out platforms.
+**Text:** Reg. Art. 21(1) says "the average of the closing prices ... on the auction platform": one platform, no weighting. IR Art. 5(2) and (3) add the opt-out platforms and volume weights.
+**Alternative:** an unweighted average over the common platform only.
+**If the alternative held:** every weekly price would change. Only the IR reading reproduces the [published 2026 prices](/rulebook#check-against-the-published-2026-prices).
+**Calls:** `price_in_force`, `price`, `price_array`, `fixing`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-6. Days with no price on sale
+
+**Reading:** strict. A price is on sale from the working day after publication to the first working day of the next week, inclusive. When holidays leave a gap, the price's validity stops at that week's Sunday, and the days until the next price have none (`MissingFixing`, reason `holidays`). A new scheduled weekly quote is a cutoff even at the same amount.
+**Text:** IR Art. 8(1) sets publication on a working day but gives no fallback when a week has none; Reg. Art. 21(2) gives working-day endpoints.
+**Alternative:** keep the previous price on sale until the next one starts, or defer publication to the next working day.
+**If the alternative held:** days over the New Year closure would have a price instead of a wait, and `order_valid` would accept more fills.
+**Calls:** `price_in_force`, `price`, `price_array`, `order_valid`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-7. Averages over longer periods
+
+**Reading:** no quarterly or monthly average of weekly prices is defined, so quantcbam gives none.
+**Text:** the texts define weekly prices from 2027 and quarterly prices for 2026 only (Reg. Art. 21(1) and (1a)).
+**Alternative:** a product convention, such as the simple average of the weeks whose Monday falls in the quarter.
+**If the alternative held:** no quantcbam answer changes; a swap or contract would have to define its own average.
+**Calls:** none.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-8. ETS2 auctions on the common platform
+
+**Reading:** the caller leaves ETS2 auctions out of `auctions`. The library has no column to tell them apart and counts every uncancelled auction it is given.
+**Text:** IR Art. 5(2) counts allowances auctioned under DR Arts. 10 and 11, which excludes ETS2.
+**Alternative:** none; the risk is in the data passed.
+**If the alternative held:** an ETS2 row passed by mistake would move the weekly average.
+**Calls:** `price_in_force`, `price`, `price_array`, `fixing`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-9. When the data for a week is complete
+
+**Reading:** every week passed is complete: a week is final once its last day has passed, and a later auction cannot make an earlier day final.
+**Text:** Reg. Art. 21(1) and (1a) and IR Arts. 1 and 5 define periods, not when a private feed is complete.
+**Alternative:** trust the auction calendar to say a week is closed.
+**If the alternative held:** a week cut short in the caller's data could be priced early. Pass `partial=True` to `fixing` for a running week.
+**Calls:** `price_in_force`, `price`, `price_array`, `fixing`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-10. A record of the calculation
+
+**Reading:** the texts require no audit record. quantcbam recomputes from the raw auctions and reports `published - computed` where a published price is given.
+**Text:** Reg. Art. 21(2) and IR Arts. 4 and 8 deal with publication only.
+**Alternative:** none; keep your own record.
+**If the alternative held:** no answer changes.
+**Calls:** none.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-11. The 30 September holding check and that day's surrender
+
+**Reading:** the check is taken before the surrender: certificates surrendered during Q3 still count, if they would have counted had they been kept (setting X2).
+**Text:** Reg. Art. 22(1) sets surrender by 30 September and Art. 22(2) the holding at each quarter end, the same day, without an order.
+**Alternative:** check after the surrender.
+**If the alternative held:** an account that surrendered in Q3 would hold fewer certificates on 30 September and could fail the check.
+**Calls:** account statements (`prepare(events=...)`).
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-12. A fractional holding requirement
+
+**Reading:** half a certificate rounds up (setting X4).
+**Text:** Reg. Art. 22(2): "at least 50 %" of the embedded emissions, without a rounding rule.
+**Alternative:** round down.
+**If the alternative held:** an odd base would need one certificate fewer.
+**Calls:** `required_holding`, `holding`, `holding_array`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-13. What a declarant "had an obligation to purchase"
+
+**Reading:** the year-end holding requirement. Zero for a year first over the threshold in October to December, whose first check falls in the next year.
+**Text:** Reg. Art. 23(2) limits a sell-back to what the declarant "had an obligation to purchase pursuant to Article 22(2)"; Art. 22(2a) defers the first check.
+**Alternative:** the purchases actually made to meet the quarterly checks, or a cap for a late-crossing year.
+**If the alternative held:** the sell-back cap would differ, and so would how much of a lot is refundable rather than at risk.
+**Calls:** `repurchase_cap`, `repurchase`, `repurchase_array`, `holding_split`, `split`, `split_array`, `split_lots`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-14. Which imports set a purchase year's cap
+
+**Reading:** the imports of that same year, dated on or before the request date; the account is taken at the close of that day.
+**Text:** Reg. Art. 23(2) refers to "the calendar year of the purchase" without saying when the imports are counted.
+**Alternative:** all of the year's imports, including those after the request. Or, within the purchase year, only the imports that a past quarter-end check has already used, since a declarant "had an obligation to purchase" only for those.
+**If the alternative held:** a cap asked early in a year could be higher; under the second alternative, a cap asked during the purchase year would be lower, because imports since the last quarter end (October imports, or a third-quarter crossing) would not count yet.
+**Calls:** `repurchase_cap`, `repurchase`, `repurchase_array`, `holding_split`, `split`, `split_array`, `split_lots`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-15. Which certificates a surrender uses first
+
+**Reading:** the texts don't say. `holding_split` treats the one lot passed as used first; `split_lots` makes the caller name the order, `fifo` or `cheapest_surrendered`.
+**Text:** Reg. Arts. 22 to 24 say nothing on the order of lots.
+**Alternative:** any other order the registry applies.
+**If the alternative held:** which lots are refundable, at which price paid, would change.
+**Calls:** `holding_split`, `split`, `split_array`, `split_lots`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-16. The first-quarter delay each year
+
+**Reading:** the delay starts again each year, because mass is counted per calendar year, so the holding on 31 March is zero.
+**Text:** Reg. Art. 22(2a) defers the first check to the quarter after the threshold is exceeded; Art. 2a(1) counts mass per calendar year.
+**Alternative:** the delay applies only in a declarant's first liable year.
+**If the alternative held:** from the second liable year, 50% would be due on 31 March.
+**Calls:** `required_holding`, `holding`, `holding_array`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-17. A second sell-back window for a following-year purchase
+
+**Reading:** for imports covered by a purchase in the next year, `holding_split` checks that purchase year's cap only on 31 October of the year after import. There is no second window.
+**Text:** Reg. Art. 23(1) allows a request by 31 October of a year in which the declarant surrendered.
+**Alternative:** another window on 31 October of the year after purchase.
+**If the alternative held:** certificates could move from at risk to refundable if the later cap rises.
+**Calls:** `holding_split`, `split`, `split_array`, `split_lots`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-18. An order paid in its sale window
+
+**Reading:** both the day the order is placed and the day its funds clear must fall in the same weekly sale window; each new scheduled weekly quote is a cutoff even at the same amount.
+**Text:** C(2026) 8367 Art. 13(1) cancels a request whose funds clear on or after the day the applicable price changes.
+**Alternative:** a cutoff only when the amount changes.
+**If the alternative held:** fills crossing into a week with the same price would be valid.
+**Calls:** `order_valid`, `last_week_of_quarter`, `last_week`, `last_week_array`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-19. The last week of the quarter
+
+**Reading:** a convention, not a rule of the regulation. Weekly decisions are seven days apart, and the last week is the one whose order, placed as R-26 says, clears by quarter end.
+**Text:** Reg. Art. 22(2) sets the holding at quarter end, not a trading schedule.
+**Alternative:** any other decision schedule.
+**If the alternative held:** `last_week` would name a different week; the holding required would not change.
+**Calls:** `last_week_of_quarter`, `last_week`, `last_week_array`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-20. The free-allocation adjustment in the holding
+
+**Reading:** the annual adjustment for free allocation is subtracted from the base before it is halved and rounded up.
+**Text:** Reg. Art. 22(2) requires the adjustment without saying where in the calculation.
+**Alternative:** halve and round first, then adjust.
+**If the alternative held:** the holding could differ by one certificate.
+**Calls:** `required_holding`, `holding`, `holding_array`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-21. The default values' mark-up
+
+**Reading:** the holding uses import certificates on default values without the mark-up (Art. 22(2)(a)). An estimated surrender from import certificates leaves it out too, so it can be low; a declaration on default values includes it.
+**Text:** Reg. Art. 22(2)(a).
+**Alternative:** include the mark-up in the holding base.
+**If the alternative held:** the holding, and the estimated surrender, would be higher.
+**Calls:** `required_holding`, `holding`, `holding_array`, `surrender_due`, `surrender`, `surrender_array`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-22. Purchases made in expectation of crossing the threshold
+
+**Reading:** ordinary purchases are assumed to anticipate crossing the threshold, so all of a closed exempt year's purchases can be sold back; exemption is final only once the purchase year has closed.
+**Text:** Reg. Art. 23(2), second subparagraph.
+**Alternative:** require evidence of the expectation for each purchase.
+**If the alternative held:** some purchases of an exempt year would not be refundable.
+**Calls:** `repurchase_cap`, `repurchase`, `repurchase_array`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-23. A nil duty, and the 2026 certificates
+
+**Reading:** a surrender of zero counts as made. Certificates bought in 2027 for 2026 are a separate entitlement that can only be sold back in 2027.
+**Text:** Reg. Art. 23(1) ties a sell-back to a surrender; Art. 23(2a).
+**Alternative:** a year with nothing to surrender opens no sell-back.
+**If the alternative held:** an exempt year's certificates could not be sold back.
+**Calls:** `surrender_due`, `surrender`, `surrender_array`, `holding_split`, `split`, `split_array`, `split_lots`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-24. Exactly 50 tonnes
+
+**Reading:** exactly 50,000 kg in a year is exempt; liability starts above it.
+**Text:** Reg. Art. 2a(1).
+**Alternative:** 50,000 kg is liable.
+**If the alternative held:** an importer at exactly 50 t would owe a holding and a surrender.
+**Calls:** `required_holding`, `holding`, `holding_array`, `surrender_due`, `surrender`, `surrender_array`, `holding_split`, `split`, `split_array`, `split_lots`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-25. Certificates held from earlier years
+
+**Reading:** every certificate held counts toward the holding check, including those bought in earlier years (setting X1).
+**Text:** Reg. Art. 22(2): the certificates "on its account".
+**Alternative:** only certificates bought in the current year count.
+**If the alternative held:** an account carrying certificates from last year would hold less for this year's checks.
+**Calls:** account statements (`prepare(events=...)`).
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:
+
+## R-26. An order held back to its sale window
+
+**Reading:** with a payment lag (`fill_lag`), a weekly decision's order is placed on its first valid day: the decision day, or the first later working day whose payment, the lag later, stays in the same weekly sale window. The decision can still buy if that payment clears by quarter end. With no lag, the order is placed and paid on the decision day.
+**Text:** C(2026) 8367 Art. 13(1) cancels a request whose funds clear on or after the day the applicable price changes; Reg. Art. 22(2) sets the holding at quarter end.
+**Alternative:** place the order on the decision day and leave the cutoff to the caller .
+**If the alternative held:** `last_week` would name a week whose order cannot clear in time. With no holidays and a two-day lag, Monday and Friday decisions in Q1 and Q2 2027 would be named a week late.
+**Calls:** `last_week_of_quarter`, `last_week`, `last_week_array`.
+**Sign-off:** ☐ Accepted ☐ Not accepted. Name, role, date:

@@ -1,0 +1,14 @@
+[package]
+name = "euets-rules"
+description = "CBAM rule data tied to the regulation, and the product-level CBAM cost per tonne with receipts: standard library only"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = true
+readme = "README.md"
+include = ["src/**", "README.md", "build.rs", "data/*.csv"]
+
+# None, and none may be added: rule data and arithmetic build from the standard library alone.
+[dependencies]

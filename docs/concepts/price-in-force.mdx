@@ -1,0 +1,94 @@
+---
+title: "The price in force"
+description: "How the CBAM certificate price is set each week from 2027, when it is on sale, and which auctions to pass."
+---
+
+**For a price lock:** this is the fixing each purchase settles against, and it is known before the purchase: the lag.
+
+What a CBAM certificate costs on a day, from the auctions you pass, and which auctions you must pass. The regulation's words: [Rulebook](/rulebook). Worked cases: [Price a purchase](/cookbook/price-on-a-day).
+
+## Weekly pricing from 2027
+
+Each calendar week gets one price: the average of its EU ETS auction [clearing prices](/glossary#clearing-price), weighted by volume and rounded once, to the cent. Same-day auctions need distinct `auction` labels.
+
+```python wrap
+import quant_cbam as qc
+
+week = [
+    qc.Auction("2027-04-06", "80.00", 1000),
+    qc.Auction("2027-04-08", "84.00", 3000),
+]
+price = qc.price(week, "2027-04-14", typed=True)
+print(price.value, price.status, price.week, price.source_week)
+```
+
+```text Output wrap
+83.00 computed 2027-W14 2027-W14
+```
+
+(80.00 × 1,000 + 84.00 × 3,000) / 4,000 = EUR 83.00. Fields: [`CertificatePrice`](/reference/types#certificateprice).
+
+## Published next week
+
+A week's price is published on the first working day of the next week. It is on sale from the next working day through the first working day of the week after: without holidays, Tuesday to Monday. So on a Monday you still pay the week before last's average. This is [the lag](/glossary#the-lag).
+
+<img className="block dark:hidden" src="/images/price-window.svg" alt="Timeline. Usual week: the auctions of Monday 8 to Friday 12 March 2027 are averaged; the price is published on Monday 15 March and is on sale from Tuesday 16 through Monday 22 March. Easter 2027, with Commission holidays on 25, 26 and 29 March: the average of the week of 22 March is published on Tuesday 30 March and is on sale from Wednesday 31 March through Monday 5 April, and the previous price stays on sale through Tuesday 30 March." />
+<img className="hidden dark:block" src="/images/price-window-dark.svg" alt="Timeline. Usual week: the auctions of Monday 8 to Friday 12 March 2027 are averaged; the price is published on Monday 15 March and is on sale from Tuesday 16 through Monday 22 March. Easter 2027, with Commission holidays on 25, 26 and 29 March: the average of the week of 22 March is published on Tuesday 30 March and is on sale from Wednesday 31 March through Monday 5 April, and the previous price stays on sale through Tuesday 30 March." />
+
+### The Monday rule
+
+A Monday holiday moves publication to Tuesday, so the previous price stays on sale a day longer. Easter Monday, 29 March 2027, does this (second row). Pass the Commission's holidays as `holidays=`; none are assumed. The 2027 list is [Commission Decision C/2025/4102](http://data.europa.eu/eli/C/2025/4102/oj) ([example](/cookbook/price-on-a-day#holidays), [every week of 2027](/cookbook/fixing-calendar)).
+
+### Pass the day your payment clears
+
+From 1 February 2027, `as_of` is the date of purchase: the day the platform receives your full payment in cleared funds, not the day you decide or send the money.
+
+- Pass the day you expect the funds to clear.
+- If the funds clear on or after the day the price changes, the purchase is cancelled and the money returned.
+- You can't change a request once it's entered.
+
+The rule and its source: [Rulebook](/rulebook#date-of-purchase).
+
+## Carried and reconstructed
+
+A week with no auctions, or only cancelled ones, takes the price of the last week that had them. `status` says which rule applied:
+
+- **`computed`**: the week's own auctions. A cancelled auction in a week that also held others is left out of the average.
+- **`carried`**: an earlier week's price ([example](/reference/price-in-force#example)).
+- **`reconstructed`**: carried from 2026 auctions. The first weekly price, for 2026-W53 (1–3 January 2027), is reconstructed from the latest 2026 week with auctions ([example](/reference/price-in-force#example)).
+
+The first price applies from 5 January 2027, or with holidays the working day after publication. Platform sales open on 1 February 2027, so January's prices are modelled, not on sale. Certificates for 2026 emissions use the 2026 quarterly price instead ([Rulebook](/rulebook#weekly-price)).
+
+## Days with no price on sale
+
+On these days `price_in_force` raises [`MissingFixing`](/reference/errors#missingfixing):
+
+| Case | `reason` | Do |
+| --- | --- | --- |
+| Before 5 January 2027 (2026 is quarterly) | `before_weekly_pricing` | Wait |
+| Holidays between one price's sale and the next ([open point 6](/rulebook#open-points)) | `holidays` | Wait |
+| History starts too late, is empty or has no priced auction | `auctions_missing` | Fetch auctions from the Monday the message names |
+
+Holidays never cause `auctions_missing`. For a year-end example, see [Holidays](/cookbook/price-on-a-day#holidays).
+
+## Which auctions to pass
+
+**A week missing from your data is refused, not carried**, because carrying it would give a stale price. The check starts at the week whose price is on sale that day and, if that week was carried, walks back to the nearest week with a price. Each week on that path needs a row, except weeks with no auctions scheduled. A missing one, or an unpriced, uncancelled auction from an earlier week, raises [`MissingAuction`](/reference/errors#missingauction). Earlier gaps are ignored.
+
+- **Held**: pass each auction.
+- **Cancelled**: pass it with no price and `cancelled=True`.
+- **None scheduled**: the weeks of 25 December and 1 January are assumed. `no_auction_weeks` replaces that default.
+
+To avoid gaps:
+
+- **Pass the whole history.** Later auctions are ignored, so there is no look-ahead.
+- **Never a rolling window.** Each week you pass counts as complete, so `a.date >= as_of - 7 days` cuts the source week short, and a week cut short silently changes the average. Trim only at a Monday two or more weeks back.
+- **Every platform**, common and opt-out. No ETS2.
+
+## From a table
+
+Pass dicts from `csv.DictReader` or `df.to_dict("records")`, with prices read as text ([Table rows](/reference/types#table-rows), [Read a CSV](/cookbook/load-your-data)). A float price raises `InvalidInput`.
+
+Every parameter: [`price_in_force` reference](/reference/price-in-force).
+
+**Previous:** [C++ quickstart](/quickstart-cpp) · **Next:** [The 50% rule](/concepts/fifty-percent-rule)

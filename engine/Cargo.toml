@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = ["crates/cbam-engine", "crates/euets-rules", "crates/euets-fixing", "crates/euets-c"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/jndunlap/quantcbam"
+
+# Whole-number arithmetic must never wrap silently, in any build.
+[profile.release]
+overflow-checks = true
+
+# The random histories and price paths dominate quick tests without optimisation.
+[profile.test]
+opt-level = 3
+debug = 0
+
+# Graph exploration and parsing run separately. Keep checks on in both profiles.
+[profile.model]
+inherits = "test"
+opt-level = 3

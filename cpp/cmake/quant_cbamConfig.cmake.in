@@ -1,0 +1,60 @@
+# find_package(quant_cbam) for an installed quant_cbam: the header-only C++ wrapper and the
+# library it calls, prebuilt. No Rust is needed.
+#
+#   find_package(quant_cbam 0.1 REQUIRED)
+#   target_link_libraries(app PRIVATE quant_cbam::quant_cbam)
+#
+# The library is linked statically. Set QUANT_CBAM_SHARED to ON before find_package to link the
+# shared one instead (libeuets_c.so, libeuets_c.dylib or euets_c.dll), which must then be found
+# at run time: next to the program on Windows, by rpath or the loader's path elsewhere.
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+if(NOT TARGET quant_cbam::quant_cbam)
+    set_and_check(_qc_include "@PACKAGE_CMAKE_INSTALL_INCLUDEDIR@")
+    set_and_check(_qc_lib "@PACKAGE_CMAKE_INSTALL_LIBDIR@")
+    set(_qc_bin "@PACKAGE_CMAKE_INSTALL_BINDIR@")
+
+    if(QUANT_CBAM_SHARED)
+        add_library(quant_cbam::engine SHARED IMPORTED)
+        if(WIN32)
+            set_target_properties(quant_cbam::engine PROPERTIES
+                IMPORTED_LOCATION "${_qc_bin}/euets_c.dll"
+                IMPORTED_IMPLIB "${_qc_lib}/euets_c.dll.lib")
+        elseif(APPLE)
+            set_target_properties(quant_cbam::engine PROPERTIES
+                IMPORTED_LOCATION "${_qc_lib}/libeuets_c.dylib"
+                IMPORTED_SONAME "@rpath/libeuets_c.dylib")
+        else()
+            set_target_properties(quant_cbam::engine PROPERTIES
+                IMPORTED_LOCATION "${_qc_lib}/libeuets_c.so"
+                IMPORTED_SONAME "libeuets_c.so")
+        endif()
+    else()
+        add_library(quant_cbam::engine STATIC IMPORTED)
+        if(WIN32)
+            # What a Rust static library needs from the system (rustc --print native-static-libs).
+            set_target_properties(quant_cbam::engine PROPERTIES
+                IMPORTED_LOCATION "${_qc_lib}/euets_c.lib"
+                INTERFACE_LINK_LIBRARIES "ws2_32;userenv;bcrypt;ntdll;advapi32;kernel32")
+        elseif(APPLE)
+            set_target_properties(quant_cbam::engine PROPERTIES
+                IMPORTED_LOCATION "${_qc_lib}/libeuets_c.a")
+        else()
+            find_dependency(Threads)
+            set_target_properties(quant_cbam::engine PROPERTIES
+                IMPORTED_LOCATION "${_qc_lib}/libeuets_c.a"
+                INTERFACE_LINK_LIBRARIES "Threads::Threads;${CMAKE_DL_LIBS};m")
+        endif()
+    endif()
+    set_target_properties(quant_cbam::engine PROPERTIES IMPORTED_LINK_INTERFACE_LANGUAGES "C")
+
+    add_library(quant_cbam::quant_cbam INTERFACE IMPORTED)
+    set_target_properties(quant_cbam::quant_cbam PROPERTIES
+        INTERFACE_INCLUDE_DIRECTORIES "${_qc_include}"
+        INTERFACE_COMPILE_FEATURES cxx_std_17
+        INTERFACE_LINK_LIBRARIES quant_cbam::engine)
+endif()
+
+check_required_components(quant_cbam)

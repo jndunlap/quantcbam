@@ -1,0 +1,28 @@
+# Distinct states of each model checker run that must find no error.
+# Written by scripts/check-engine.sh --record-states. A change here means a model or its bounds changed.
+AccountMC-TTT	1151471
+AccountK1-TTT	234454
+AccountMC-TTF	1151471
+AccountK1-TTF	234454
+AccountMC-TFT	1151471
+AccountK1-TFT	234454
+AccountMC-TFF	1151471
+AccountK1-TFF	234454
+AccountMC-FTT	1100989
+AccountK1-FTT	259118
+AccountMC-FTF	1100989
+AccountK1-FTF	259118
+AccountMC-FFT	1100989
+AccountK1-FFT	259118
+AccountMC-FFF	1100989
+AccountK1-FFF	259118
+AccountOdd-T	406592
+AccountK1Odd-T	321030
+AccountOdd-F	215868
+AccountK1Odd-F	312062
+AccountBases	872934
+AccountKeys	2474047
+AccountExpiry	4061708
+AccountK1Long	47806
+AccountLive	1151471
+AccountMinimalLive	262218

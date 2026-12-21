@@ -1,0 +1,206 @@
+---
+title: "holding_split"
+description: "Split a lot into certificates to surrender, certificates you can sell back and those at risk of cancellation."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+What becomes of a lot of certificates: the part you surrender, the part you can sell back and the part at risk of cancellation.
+
+Python uses [`qc.split`](/reference/batches#split). Use `purchased_on` for the purchase date. For several purchases, pass all lots to [`split_lots`](/reference/split-lots) together. The older Python name `holding_split` raises `DeprecationWarning`. C++ keeps `qc::holding_split`.
+
+<CodeGroup>
+```python Python wrap
+def split(
+    imports: Obligation | Iterable[Import | Mapping[str, Any]],
+    import_year: SupportsIndex,
+    *,
+    quantity: SupportsIndex,
+    purchased_on: DateLike,
+    declared: SupportsIndex | None = None,
+    repurchased: SupportsIndex = 0,
+) -> HoldingSplit: ...
+```
+
+```cpp C++ wrap
+namespace quant_cbam {
+HoldingSplit holding_split(View<Import> imports, int year, std::int64_t quantity, Date bought,
+                           std::optional<std::int64_t> declared = std::nullopt);
+HoldingSplit holding_split(View<Import> imports, int year, std::int64_t quantity, Date bought,
+                           std::optional<std::int64_t> declared, std::int64_t repurchased);
+HoldingSplit holding_split(const Obligation &obligation, int year, std::int64_t quantity,
+                           Date bought, std::optional<std::int64_t> declared = std::nullopt);
+HoldingSplit holding_split(const Obligation &obligation, int year, std::int64_t quantity,
+                           Date bought, std::optional<std::int64_t> declared, std::int64_t repurchased);
+}
+```
+</CodeGroup>
+
+## Parameters
+
+| Name | Python type | C++ type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `imports` (C++ `obligation`) | [Obligation](/reference/types#obligation), or an iterable of [Import](/reference/types#import) or mappings | `View<Import>` or `const Obligation &` | required | Each import gives `date`, `mass_kg` (kg net mass) and `certificates` (whole certificates). One importer per call; leave out electricity and hydrogen. Include the import and purchase years. |
+| `import_year` (C++ `year`) | `int` | `int` | required | The import year, 2027 through 9997. Certificates for 2026 imports follow a separate rule. |
+| `quantity` | `int` | `std::int64_t` | required | Certificates still held in this lot. Exclude any already sold back. |
+| `purchased_on` (C++ `bought`) | [DateLike](/reference/types#datelike): a `date`, `datetime`, `Timestamp`, NumPy `datetime64` or `"YYYY-MM-DD"` text | `Date` | required | The purchase date, from 1 January of `import_year` (1 February in 2027) through 30 September of the next year, and no later than 31 December 9997. |
+| `declared` | `int` or `None` | `std::optional<std::int64_t>` | `None` / `std::nullopt` | The verified amount in whole certificates, as for [surrender_due](/reference/surrender-due). Leave it out to estimate from the import certificates. |
+| `repurchased` | `int` | `std::int64_t` | `0` | Certificates already sold back across the purchase year. Include returns from other lots of that year. |
+
+In C++, pass `std::nullopt` for `declared` to use the estimate with `repurchased`.
+
+## Returns
+
+A [HoldingSplit](/reference/types#holdingsplit) gives three counts and their deadlines. The counts add up to `quantity`. Earlier sell-backs reduce the annual cap without reducing `quantity` again.
+
+If other lots share the purchase year and you omit `repurchased`, treat `refundable` as an **upper bound**. Pass related outstanding lots together to [`split_lots`](/reference/split-lots) to share the obligation and cap. For a portfolio with earlier returns, also check the [remaining annual cap](/reference/repurchase-cap).
+
+1. **`surrendered`**: up to the amount due for the import year, by `surrender_by`.
+2. **`refundable`**: any excess up to the [purchase year's cap](/reference/repurchase-cap), if you ask by `sell_back_by`. The refund uses the price paid (Art. 23(3)).
+3. **`at_risk`**: the rest. You can still use it for a later surrender, up to `at_risk_until` (30 September two years after purchase); on `cancelled_on` ([1 November, two years after purchase](/rulebook#cancellation)) unused certificates expire without compensation (Art. 24).
+
+Under quantcbam's [cautious reading of Art. 23, open point 17](/rulebook#open-points), `holding_split` checks that cap on **31 October of the year after import**, even if you bought the lot that year. It counts no refund that depends on a later request window.
+
+## Example with earlier sell-backs
+
+You still hold 18 certificates. Surrender takes 10. The annual cap is five, and two earlier sell-backs leave room for three more.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+imports = [qc.Import("2027-02-01", 60_000, 10)]
+lot = qc.split(imports, 2027, quantity=18, purchased_on="2027-03-01", repurchased=2)
+print("Surrender", lot.surrendered, "by", lot.surrender_by)
+print("Sell back", lot.refundable, "by", lot.sell_back_by)
+print("At risk", lot.at_risk, "cancelled on", lot.cancelled_on)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> imports = {{qc::Date{2027, 2, 1}, 60'000, 10}};
+    auto lot = qc::holding_split(imports, 2027, 18, qc::Date{2027, 3, 1}, std::nullopt, 2);
+    std::cout << "Surrender " << lot.surrendered << " by " << lot.surrender_by << "\n";
+    std::cout << "Sell back " << lot.refundable << " by " << lot.sell_back_by << "\n";
+    std::cout << "At risk " << lot.at_risk << " cancelled on " << lot.cancelled_on << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Surrender 10 by 2028-09-30
+Sell back 3 by 2028-10-31
+At risk 5 cancelled on 2029-11-01
+```
+
+## Buying the following year
+
+Buying in June 2028 for 2027 imports keeps both the surrender deadline and the sell-back check in 2028. Cancellation moves to 2030.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+imports = [qc.Import("2027-02-01", 60_000, 10)]
+lot = qc.split(imports, 2027, quantity=18, purchased_on="2028-06-01")
+print("Surrender by", lot.surrender_by)
+print("Sell-back check", lot.sell_back_by)
+print("Refundable", lot.refundable, "at risk", lot.at_risk)
+print("Last surrender before cancellation", lot.at_risk_until)
+print("Cancelled on", lot.cancelled_on)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> imports = {{qc::Date{2027, 2, 1}, 60'000, 10}};
+    auto lot = qc::holding_split(imports, 2027, 18, qc::Date{2028, 6, 1});
+    std::cout << "Surrender by " << lot.surrender_by << "\n";
+    std::cout << "Sell-back check " << lot.sell_back_by << "\n";
+    std::cout << "Refundable " << lot.refundable << " at risk " << lot.at_risk << "\n";
+    std::cout << "Last surrender before cancellation " << lot.at_risk_until << "\n";
+    std::cout << "Cancelled on " << lot.cancelled_on << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Surrender by 2028-09-30
+Sell-back check 2028-10-31
+Refundable 0 at risk 8
+Last surrender before cancellation 2030-09-30
+Cancelled on 2030-11-01
+```
+
+Surrender uses 10 of the 18 certificates. The example has no 2028 imports, so the [2028 cap](/reference/repurchase-cap) is zero on 31 October 2028. All eight remaining certificates count as `at_risk`. You can still use them for a later surrender.
+
+## Edge cases
+
+How the three parts move:
+
+- **An empty lot** splits into zeros.
+- **A lot above what is due** goes to `refundable` up to the cap, and the rest is `at_risk`.
+- **A declaration of zero** means nothing is surrendered. Only certificates above the cap are at risk.
+- **Buying the next year** moves cancellation later ([checked example](#buying-the-following-year)).
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+goods = [qc.Import("2027-02-01", 60_000, 10)]
+for quantity in (0, 18):
+    lot = qc.split(goods, 2027, quantity=quantity, purchased_on="2027-03-01")
+    print(quantity, lot.surrendered, lot.refundable, lot.at_risk)
+lot = qc.split(goods, 2027, quantity=18, purchased_on="2027-03-01", declared=0)
+print("declared 0:", lot.surrendered, lot.refundable, lot.at_risk)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> goods = {{qc::Date{2027, 2, 1}, 60000, 10}};
+    for (std::int64_t quantity : {0, 18}) {
+        auto lot = qc::holding_split(goods, 2027, quantity, qc::Date{2027, 3, 1});
+        std::cout << quantity << " " << lot.surrendered << " " << lot.refundable << " " << lot.at_risk << "\n";
+    }
+    auto lot = qc::holding_split(goods, 2027, 18, qc::Date{2027, 3, 1}, 0);
+    std::cout << "declared 0: " << lot.surrendered << " " << lot.refundable << " " << lot.at_risk << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+0 0 0 0
+18 10 5 3
+declared 0: 0 5 13
+```
+
+## Raises
+
+- **[InvalidInput](/reference/errors#invalidinput)** for an invalid import row, an import year outside 2027–9997, or a negative or fractional `quantity`, `declared` or `repurchased`. The purchase date must fall between 1 January of the import year (1 February in 2027) and 30 September of the next year, and no later than 31 December 9997.
+- **[InputError](/reference/errors#inputerror)**: an input error from a newer native library that has no class of its own here (code 1 to 99).
+- **[EngineError](/reference/errors#engineerror)**: an internal fault, or in C++ a native library with the wrong ABI version. Report it.
+
+## See also
+
+- [Sell back the excess](/cookbook/selling-certificates-back): a worked case.
+- [Rulebook: cancellation](/rulebook#cancellation): the text.

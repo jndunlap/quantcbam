@@ -1,0 +1,111 @@
+---
+title: "Track this week's fixing"
+description: "Follow the auction average as the week unfolds, then check the published price against your calculation."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+It's Wednesday, 7 April. Your desk has quoted a client a fixed price. The first auction of the week cleared at EUR 80.00. How much could Thursday's auction move the average?
+
+Follow **5–11 April 2027** from the first auction to publication. Keep the week fixed at `2027-W14` and move `as_of` forward. That lets you replay what the desk knew each day.
+
+## You need
+
+Save [`scenario.py` or `scenario.hpp`](/cookbook#the-scenario) beside your program. The first two auction rows cover this week. The scenario uses illustrative prices and volumes. For a live calculation, include every eligible [auction and platform](/concepts/price-in-force#which-auctions-to-pass).
+
+## 1. Watch the running average
+
+Ask for `partial` while the week is open. You can pass both rows on Wednesday. The engine ignores the outcome of Thursday's auction until its date arrives.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import auctions
+
+for day in ("2027-04-07", "2027-04-08", "2027-04-11"):
+    result = qc.fixing(auctions[:2], "2027-W14", as_of=day, partial=True)
+    print(day, result.status, result.value)
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <iostream>
+namespace qc = quant_cbam;
+
+int main() {
+    qc::View<qc::Auction> rows(scenario::auctions.data(), 2);
+    for (int day : {7, 8, 11}) {
+        qc::Date date{2027, 4, day};
+        auto result = qc::fixing(rows, "2027-W14", date, true);
+        std::cout << date << " " << result.status << " "
+                  << qc::Eur::from_cents(result.computed_cents.value()) << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-04-07 partial 80.00
+2027-04-08 partial 83.00
+2027-04-11 computed 83.00
+```
+
+Tuesday's 1,000 allowances cleared at EUR 80.00. Thursday's 3,000 cleared at EUR 84.00. Thursday accounts for three quarters of the volume, so its EUR 4.00 higher price moves the average up by EUR 3.00.
+
+Thursday's number stays **partial** even after the last scheduled auction. Another result could change it. On Sunday the period closes. The same EUR 83.00 now has status `computed`. You can finish the calculation before you have the published price.
+
+If the week has no successful auctions yet, a partial request raises [MissingFixing](/reference/errors#missingfixing). Check for a missing result before assuming a carry. A closed week can use an earlier week's price. Read `carried_from` to see which one.
+
+## 2. Reconcile the release
+
+Suppose the Commission publishes **EUR 83.05 on Monday, 12 April**. Supply the actual date with the price. Keep the same auction rows so the desk can explain the difference.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import auctions
+
+release = qc.Published("2027-W14", "83.05", "2027-04-12")
+result = qc.fixing(auctions[:2], release.period,
+                   as_of=release.published_on, published=[release])
+print(result.period, result.status, result.value)
+print("Calculated cents", result.computed_cents)
+print("Published cents", result.published_cents)
+print("Difference in cents", result.difference_cents)
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <iostream>
+namespace qc = quant_cbam;
+
+int main() {
+    qc::View<qc::Auction> rows(scenario::auctions.data(), 2);
+    qc::Published release{"2027-W14", qc::Eur::parse("83.05"), {2027, 4, 12}};
+    auto result = qc::fixing(rows, release.period, release.published_on,
+                             false, {release});
+    std::cout << result.period << " " << result.status << " "
+              << qc::Eur::from_cents(result.published_cents.value()) << "\n";
+    std::cout << "Calculated cents " << result.computed_cents.value() << "\n";
+    std::cout << "Published cents " << result.published_cents.value() << "\n";
+    std::cout << "Difference in cents " << result.difference_cents().value() << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-W14 published 83.05
+Calculated cents 8300
+Published cents 8305
+Difference in cents 5
+```
+
+The published price wins from 12 April. Replay Sunday with the same release row and you still get EUR 83.00. That keeps Monday's news out of Sunday's calculation.
+
+The release is five cents higher per certificate. For 100 certificates tied to this fixing, the difference is **EUR 5.00**. Check the auction list, volumes and cancellations before explaining the difference to the client. If you only have the release, [fixing](/reference/fixing) returns the published price and leaves the difference empty.
+
+## 3. Check the payment date separately
+
+A release tells the desk what the week fixed at. The client may still pay the previous price on publication day. Use [price_in_force](/reference/price-in-force) for the payment date and check the pricing week it returns. That call uses auctions and the working-day calendar. It does not read the release you passed to `fixing`.
+
+**Next:** [The 2027 fixing calendar](/cookbook/fixing-calendar)

@@ -1,0 +1,151 @@
+---
+title: "Size and unwind the hedge"
+description: "Turn a client's quarterly holdings into the hedge's notional, then trace each purchase to the auctions whose dates the hedge unwinds over."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+For a firm that hedges a client's flat certificate price in EUA futures, before the first purchase: how much to hedge, which fixing each purchase settles against, and when the hedge comes off.
+
+<Info>
+**Scenario:** the client buys **88 certificates in three purchases** and surrenders 80 ([Overview](/cookbook)). The lock covers all 88, so the hedge follows the purchase schedule.
+</Info>
+
+## You need
+
+- Save [`scenario.py` or `scenario.hpp`](/cookbook#the-scenario) beside your program. The client starts with an empty account and buys any shortfall on the [last open Friday](/cookbook/last-chance-to-buy) of each quarter. Funds clear that day.
+- No market prices: this page works in certificates and dates. The auction data are illustrative.
+
+## Steps
+
+### 1. Size the hedge
+
+Hedge one [EUA](/glossary#eua) of long futures per certificate bought. Each [quarter-end minimum](/reference/required-holding) less what the client holds is the new notional.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import imports
+
+held = 0
+print("Quarter end  Hold  New EUAs")
+for end in ("2027-03-31", "2027-06-30", "2027-09-30", "2027-12-31"):
+    minimum = qc.holding(imports, end, supplied=True)
+    buy = max(minimum - held, 0)
+    print(end, minimum, buy)
+    held += buy
+
+due = qc.surrender(imports, 2027)
+print("Annual estimate", due.certificates, "by", due.deadline)
+print("Still to buy", max(due.certificates - held, 0))
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <algorithm>
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    qc::Obligation book(scenario::imports);
+    std::int64_t held = 0;
+    std::cout << "Quarter end  Hold  New EUAs\n";
+    for (auto end : {"2027-03-31", "2027-06-30", "2027-09-30", "2027-12-31"}) {
+        auto minimum = qc::required_holding(book, qc::Date::parse(end));
+        auto buy = std::max<std::int64_t>(minimum - held, 0);
+        std::cout << end << " " << minimum << " " << buy << "\n";
+        held += buy;
+    }
+    auto due = qc::surrender_due(book, 2027);
+    std::cout << "Annual estimate " << due.certificates << " by " << due.deadline << "\n"
+              << "Still to buy " << std::max<std::int64_t>(due.certificates - held, 0) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Quarter end  Hold  New EUAs
+2027-03-31 0 0
+2027-06-30 61 61
+2027-09-30 81 20
+2027-12-31 88 7
+Annual estimate 175 by 2028-09-30
+Still to buy 87
+```
+
+The [threshold delay](/concepts/fifty-percent-rule) leaves March at zero. Hedge **61, 20 and 7 EUAs**. The estimated 87 more are due by 30 September 2028: keep them out of the 2027 quote until the declaration arrives.
+
+### 2. Find the unwind dates
+
+For each payment, [`price_in_force`](/reference/price-in-force) gives the pricing `week` and the `source_week` whose auctions set the fixing: their volume-weighted average, [rounded once to the cent](/rulebook#weighting-and-rounding). Its priced auctions are those within seven days of `source_week_start`. A carried week points back to the last week with auctions.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import auctions, holidays
+
+print("Payment EUR Status Week Source Auction dates")
+for day in ("2027-06-25", "2027-09-24", "2027-12-17"):
+    p = qc.price(auctions, day, holidays=holidays, typed=True)
+    dates = sorted({
+        a.date for a in auctions
+        if a.clearing_price is not None
+        and 0 <= (a.date - p.source_week_start).days < 7
+    })
+    print(day, p.value, p.status, p.week, p.source_week, *dates)
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <iostream>
+#include <set>
+
+namespace qc = quant_cbam;
+
+int main() {
+    qc::AuctionHistory history(scenario::auctions);
+    std::cout << "Payment EUR Status Week Source Auction dates\n";
+    for (auto day : {"2027-06-25", "2027-09-24", "2027-12-17"}) {
+        auto p = qc::price_in_force(history, qc::Date::parse(day), scenario::calendar);
+        std::set<qc::Date> dates;
+        for (const auto &a : scenario::auctions) {
+            int offset = a.date.days() - p.source_week_start.days();
+            if (a.clearing_price && 0 <= offset && offset < 7) dates.insert(a.date);
+        }
+        std::cout << day << " " << p.value << " " << p.status
+                  << " " << p.week << " " << p.source_week;
+        for (auto date : dates) std::cout << " " << date;
+        std::cout << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Payment EUR Status Week Source Auction dates
+2027-06-25 87.00 computed 2027-W24 2027-W24 2027-06-15 2027-06-17
+2027-09-24 93.00 computed 2027-W37 2027-W37 2027-09-14 2027-09-16
+2027-12-17 90.50 computed 2027-W49 2027-W49 2027-12-06 2027-12-08
+```
+
+Each purchase has two equal-volume auctions, so the hedge splits equally between them. Contract sizes and execution are the desk's.
+
+| Payment in 2027 | Auction dates | EUAs per date | Publication |
+| --- | --- | ---: | --- |
+| 25 June | 15 and 17 June | 30.5 | 21 June |
+| 24 September | 14 and 16 September | 10 | 20 September |
+| 17 December | 6 and 8 December | 3.5 | 13 December |
+
+## What it means
+
+- **The notional is 61, 20 and 7.** With 80 declared, nothing more is bought.
+- **Each fixing has a known source week.** The hedge for the June purchase comes off on 15 and 17 June, before the price is published on 21 June.
+- **Holidays and carried weeks move those dates,** so rerun with each year's [Commission holidays](/concepts/price-in-force#the-monday-rule). In 2027 they close 24 December, so the last purchase moves to 17 December.
+
+## Variations
+
+- **Many clients:** sum the notional and group purchases by source week ([Many clients](/cookbook/many-clients)).
+- **The margin:** the quote against the fixings, and what timing and sell-back are worth ([What the firm keeps](/cookbook/what-the-firm-keeps)).
+
+**Next:** [What the firm keeps](/cookbook/what-the-firm-keeps)

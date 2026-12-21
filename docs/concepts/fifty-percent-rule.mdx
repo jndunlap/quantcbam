@@ -1,0 +1,129 @@
+---
+title: "The 50% rule"
+description: "How many CBAM certificates to hold at each quarter end from 2027, what counts as held, and what happens after the year: surrender, sell-back and cancellation."
+---
+
+**For a price lock:** these quantities are the notional at each quarter end and at surrender.
+
+From 2027, once the 50,000 kg threshold applies, hold CBAM certificates at each quarter end for half your [import certificates](/glossary#import-certificates): the embedded emissions imported since 1 January. The regulation's words are in the [Rulebook](/rulebook#holding-at-quarter-end).
+
+## The rule
+
+Half a certificate rounds up.
+
+```python wrap
+import quant_cbam as qc
+
+year = qc.Obligation([
+    qc.Import("2027-02-01", mass_kg=60_000, certificates=101),
+    qc.Import("2027-05-01", mass_kg=10_000, certificates=20),
+    qc.Import("2027-08-01", mass_kg=5_000, certificates=40),
+])
+for day in ("2027-03-15", "2027-05-02", "2027-09-01"):
+    print(day, qc.holding(year, day, supplied=True))
+```
+
+```text Output wrap
+2027-03-15 0
+2027-05-02 61
+2027-09-01 81
+```
+
+- **31 March: 0.** The first check comes a quarter after crossing the threshold (below).
+- **30 June: 61.** Half of 101 + 20, rounded up.
+- **30 September: 81.** Half of 161, rounded up.
+
+<img className="block dark:hidden" src="/images/fifty-percent.svg" alt="Chart of one year: the import certificates since 1 January step up from 101 to 121 to 161. The certificates to hold are half of it, rounded up: none at the end of March, 61 at the end of June, and 81 at the end of September and December." />
+<img className="hidden dark:block" src="/images/fifty-percent-dark.svg" alt="Chart of one year: the import certificates since 1 January step up from 101 to 121 to 161. The certificates to hold are half of it, rounded up: none at the end of March, 61 at the end of June, and 81 at the end of September and December." />
+
+## The 50,000 kg threshold
+
+You need none while the year's imports to the quarter end are 50,000 kg or less. One kilogram more changes that:
+
+```python wrap
+import quant_cbam as qc
+
+for kg in (50_000, 50_001):
+    goods = [qc.Import("2027-02-01", mass_kg=kg, certificates=90)]
+    print(kg, "kg requires", qc.holding(goods, "2027-06-30", supplied=True))
+```
+
+```text Output wrap
+50000 kg requires 0
+50001 kg requires 45
+```
+
+The year's shipments add up: two of 25,000 and 26,000 kg cross it.
+
+## The first-quarter delay
+
+The quarter you cross still needs none. The first check is a quarter later (Reg. Art. 22(2a)).
+
+```python wrap
+import quant_cbam as qc
+
+imports = [
+    qc.Import("2027-02-01", mass_kg=30_000, certificates=50),
+    qc.Import("2027-05-01", mass_kg=30_000, certificates=50),
+]
+for day in ("2027-03-31", "2027-06-30", "2027-09-30"):
+    print(day, qc.holding(imports, day, supplied=True))
+```
+
+```text Output wrap
+2027-03-31 0
+2027-06-30 0
+2027-09-30 50
+```
+
+Crossed in Q2: none on 30 June, first check 30 September.
+
+Mass restarts each year (Reg. Art. 2a(1)), so 31 March is always zero, even for a declarant liable the year before. That's quantcbam's reading, and the one that requires the least ([open point 16](/rulebook#open-points)). Before 2027 it is zero.
+
+## Which imports to pass
+
+Imports later in `as_of`'s quarter are your forecast. Later quarters and earlier years are ignored. In a backtest, pass what you knew that day ([No look-ahead](/cookbook/lag-strategy#no-look-ahead)).
+
+- A planned June delivery counts from 1 April, the start of its quarter.
+- Moved to July, it drops out of the June check and counts for September.
+- A first crossing in December leaves no check that year, and the next year starts again at zero.
+
+To count only imports that have happened, with planned ones dated when you knew them, use [`qc.holding`](/quickstart#one-answer-or-many).
+
+## Electricity and hydrogen
+
+No threshold applies (Reg. Art. 2a(4)), so 50% is due every quarter end. `required_holding` doesn't model this. Leave them out and handle them separately.
+
+## What counts as held
+
+Your CBAM registry account. Surrendered certificates leave it, so from Q4 a running count of purchases overstates it. On 30 September, quantcbam's reading still counts certificates surrendered in Q3, if the check would have counted them had they been kept ([open point 11](/rulebook#open-points)). `required_holding` returns only what you must hold. Compare it with your registry balance.
+
+## After the year
+
+By 30 September of the next year, you surrender certificates for the year's declared, verified emissions (Reg. Art. 22(1)). After that, you can ask by 31 October to sell back extra certificates, at the price you paid (Reg. Art. 23). Certificates still unused are cancelled without compensation on 1 November of the second year after purchase (Reg. Art. 24(1)).
+
+```python wrap
+import quant_cbam as qc
+
+imports = [
+    qc.Import("2027-02-01", mass_kg=60_000, certificates=101),
+    qc.Import("2027-05-01", mass_kg=10_000, certificates=20),
+]
+due = qc.surrender(imports, 2027)
+print(due.certificates, due.deadline)
+lot = qc.split(imports, 2027, quantity=200, purchased_on="2027-06-24")
+print(lot.surrendered, lot.refundable, lot.at_risk, lot.cancelled_on)
+```
+
+```text Output wrap
+121 2028-09-30
+121 61 18 2029-11-01
+```
+
+- **121 by 30 September 2028**: the year's import certificates stand in until you pass the declared figure as `declared=`. They can be low: a declaration on default values includes the mark-up, which the import certificates leave out.
+- **61 can be sold back**: quantcbam caps a sell-back at what the 50% rule made you buy that year, half of 121 rounded up ([open point 13](/rulebook#open-points)).
+- **18 at risk**: a later year's surrender can still use them. If none does, they are cancelled on 1 November 2029.
+
+The functions return quantities and dates. Price each part yourself. The rules: [Rulebook](/rulebook#after-the-year). Every parameter: [`required_holding`](/reference/required-holding), [`surrender_due`](/reference/surrender-due), [`repurchase_cap`](/reference/repurchase-cap), [`holding_split`](/reference/holding-split), [`split_lots`](/reference/split-lots).
+
+**Previous:** [The price in force](/concepts/price-in-force) · **Next:** [The last week of the quarter](/concepts/last-week)

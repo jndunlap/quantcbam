@@ -1,0 +1,140 @@
+---
+title: "Python quickstart"
+sidebarTitle: "Python quickstart"
+description: "Install quantcbam and make your first calls."
+---
+
+Install the Python package, then work out a client's schedule and the fixing a purchase settles against.
+
+## Install
+
+From the [repository root](https://github.com/jndunlap/quantcbam#install), use Python 3.9+ and Rust 1.82+ to build the local package.
+
+<CodeGroup>
+```sh pip
+python -m pip install ./python
+```
+
+```sh uv
+uv pip install ./python
+```
+</CodeGroup>
+
+The installed package has no runtime dependencies outside Python.
+
+For date columns, historical forecasts and legal links, see [Snapshots and batches](/reference/batches).
+
+## Schedule and fixing for one client
+
+```python
+import quant_cbam as qc
+from datetime import timedelta
+
+imports = [
+    qc.Import("2027-02-01", mass_kg=60_000, certificates=101),
+    qc.Import("2027-05-01", mass_kg=10_000, certificates=20),  # planned
+]
+print("Hold on 30 June:", qc.holding(imports, "2027-06-30", supplied=True))
+
+auctions = [
+    qc.Auction("2027-04-06", "80.00", 1000),
+    qc.Auction("2027-04-08", "84.00", 3000),
+]
+price = qc.price(auctions, "2027-04-14", typed=True)
+print("Fixing on 14 April:", price.value, price.status, price.source_week)
+start = price.source_week_start
+print("Unwind dates:", [str(a.date) for a in auctions if start <= a.date < start + timedelta(7)])
+```
+
+```text Output
+Hold on 30 June: 61
+Fixing on 14 April: 83.00 computed 2027-W14
+Unwind dates: ['2027-04-06', '2027-04-08']
+```
+
+- **61**: the client's notional for the 30 June check. That's half of 101 + 20, rounded up, and the planned import counts too. 30 June is the first check because February's import crossed 50,000 kg.
+- **83.00**: a purchase whose payment clears on 14 April settles at the previous week's auction average, weighted by volume. `computed` means that week's own auctions set it; `carried` or `reconstructed` would mean an earlier week's.
+- **Unwind dates**: the auctions in `source_week`, the dates a hedge for this purchase comes off.
+
+When you pass auctions:
+
+- Pass the day the payment clears, not the day you decide ([details](/concepts/price-in-force#pass-the-day-your-payment-clears)).
+- Pass Commission holidays as `holidays=`. None are assumed.
+- Give prices as text or `Decimal`, not floats.
+- Pass every past auction, from every EU ETS platform.
+- Leave out ETS2 auctions, or they get averaged in.
+
+For auction data in a file, [read a CSV](/cookbook/load-your-data) with Python's standard library.
+
+## Two more functions
+
+```python
+import quant_cbam as qc
+
+imports = [
+    qc.Import("2027-02-01", mass_kg=60_000, certificates=101),
+    qc.Import("2027-05-01", mass_kg=10_000, certificates=20),
+]
+print(qc.last_week("2027-06-24"))
+due = qc.surrender(imports, 2027)
+print(due.certificates, due.deadline)
+```
+
+```text Output
+True
+121 2028-09-30
+```
+
+- **True**: with weekly purchases on Thursdays, 24 June is the last that counts for the 30 June check. It assumes the payment clears that day.
+- **121**: certificates to surrender for 2027, by 30 September 2028: the notional at surrender. That's the year's import certificates, 101 + 20. Once you have the declared figure, pass it as `declared=`: the import certificates are only an estimate, and can be low. A declaration on default values includes the mark-up, which they leave out.
+
+Use [`qc.repurchase`](/reference/repurchase-cap) to check the remaining sell-back cap and [`qc.split`](/reference/holding-split) for one purchase. Pass related lots together to [`qc.split_lots`](/reference/split-lots) so they share the cap.
+
+## One answer or many
+
+Each Python call below takes a single query or a column of queries. Pass `explain=True` for the inputs and legal basis, or `as_array=True` for NumPy output from a column. Use [`qc.fixing`](/reference/fixing) for a running weekly average.
+
+The older Python names and their corresponding `*_array` entry points still work and emit `DeprecationWarning`. The older scalar names remain [stable](/reference/stability) during deprecation. The shorter Python names are experimental. C++ names stay the same.
+
+| Python call | Older scalar name | How to keep the same result |
+| --- | --- | --- |
+| `qc.price` | `price_in_force` | Set `typed=True` to include the period and status |
+| `qc.holding` | `required_holding` | Set `supplied=True` to count all supplied rows through quarter end |
+| `qc.last_week` | `last_week_of_quarter` | Use the same arguments |
+| `qc.surrender` | `surrender_due` | Use `import_year` for the year |
+| `qc.repurchase` | `repurchase_cap` | Use `purchased=` for the number bought |
+| `qc.split` | `holding_split` | Use `purchased_on=` for the purchase date |
+
+On 14 April, `supplied=True` includes the planned May delivery. The default calculation counts it only once it arrives.
+
+```python
+import quant_cbam as qc
+
+imports = [
+    qc.Import("2027-02-01", mass_kg=60_000, certificates=101),
+    qc.Import("2027-05-01", mass_kg=10_000, certificates=20),
+]
+print(qc.holding(imports, "2027-04-14", supplied=True))
+print(qc.holding(imports, ["2027-04-14", "2027-06-30"]))
+```
+
+```text Output
+61
+[51, 61]
+```
+
+Every parameter: [Snapshots and batches](/reference/batches).
+
+## Next
+
+<CardGroup cols={3}>
+<Card title="Concepts" href="/concepts/price-in-force">
+The rules behind each answer.
+</Card>
+<Card title="Reference" href="/reference/price-in-force">
+Every parameter and error.
+</Card>
+<Card title="Cookbook" href="/cookbook/price-on-a-day">
+Worked tasks.
+</Card>
+</CardGroup>

@@ -1,0 +1,144 @@
+---
+title: "The whole year in one script"
+description: "Replay a year of Friday purchases and reconcile the closing balance with the next year's surrender and refund."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+Use this script at year end to check the purchases against each quarterly minimum and plan the next two deadlines.
+
+<Info>
+**Scenario:** the importer starts 2027 with no certificates and buys only on the last open Friday of each quarter.
+</Info>
+
+## You need
+
+- Save [`scenario.py` or `scenario.hpp`](/cookbook#the-scenario) beside your program.
+- The [last open Fridays](/cookbook/last-chance-to-buy), assuming same-day clearance.
+- The verified 2027 declaration, used only after year end.
+
+## Steps
+
+1. Check the four listed Fridays against the calendar. Buy only the [quarter-end shortfall](/cookbook/holding-at-quarter-end).
+2. Combine the 2027 purchases and use the first purchase date to apply the [sell-back cap](/reference/repurchase-cap) once.
+
+Run either program to simulate purchases locally.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import auctions, declared, holidays, imports
+
+# 1. Check the last open Fridays and buy only the shortfall.
+quarters = [
+    ("2027-03-19", "2027-03-31"),
+    ("2027-06-25", "2027-06-30"),
+    ("2027-09-24", "2027-09-30"),
+    ("2027-12-17", "2027-12-31"),
+]
+held = 0
+cost = 0
+first_purchase = None
+for day, end in quarters:
+    if day in holidays or not qc.last_week(day, holidays=holidays):
+        raise ValueError(day)
+    minimum = qc.holding(imports, day, supplied=True)
+    buy = max(minimum - held, 0)
+    if buy:
+        price = qc.price(auctions, day, holidays=holidays, typed=True).value
+        first_purchase = first_purchase or day
+        cost += buy * price
+        held += buy
+        print(day, "Buy", buy, "at", price)
+    print(end, "Minimum", minimum, "Held", held)
+print("Total EUR", cost)
+
+# 2. Use the verified declaration and apply the 2027 cap once.
+due = qc.surrender(imports, 2027, declared=declared)
+print("Surrender", due.certificates, "by", due.deadline)
+if first_purchase:
+    lot = qc.split(
+        imports, 2027, quantity=held, purchased_on=first_purchase, declared=declared
+    )
+    print("Sell back", lot.refundable, "by", lot.sell_back_by)
+    print("At risk", lot.at_risk)
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <algorithm>
+#include <cstdint>
+#include <iostream>
+#include <optional>
+#include <stdexcept>
+
+namespace qc = quant_cbam;
+
+int main() {
+    const auto &holidays = scenario::holidays;
+    const auto &imports = scenario::imports;
+
+    // 1. Check the last open Fridays and buy only the shortfall.
+    struct Quarter { qc::Date day, end; };
+    Quarter quarters[] = {
+        {{2027, 3, 19}, {2027, 3, 31}},
+        {{2027, 6, 25}, {2027, 6, 30}},
+        {{2027, 9, 24}, {2027, 9, 30}},
+        {{2027, 12, 17}, {2027, 12, 31}},
+    };
+    std::int64_t held = 0, cost = 0;
+    std::optional<qc::Date> first_purchase;
+    for (auto [day, end] : quarters) {
+        if (std::find(holidays.begin(), holidays.end(), day) != holidays.end()
+            || !qc::last_week_of_quarter(day, holidays))
+            throw std::invalid_argument(day.str());
+        auto minimum = qc::required_holding(imports, day);
+        auto buy = std::max(minimum - held, std::int64_t{0});
+        if (buy) {
+            auto price = qc::price_in_force(scenario::auctions, day, scenario::calendar).value;
+            if (!first_purchase) first_purchase = day;
+            cost += buy * price.cents();
+            held += buy;
+            std::cout << day << " Buy " << buy << " at " << price << "\n";
+        }
+        std::cout << end << " Minimum " << minimum << " Held " << held << "\n";
+    }
+    std::cout << "Total EUR " << qc::Eur::from_cents(cost) << "\n";
+
+    // 2. Use the verified declaration and apply the 2027 cap once.
+    auto due = qc::surrender_due(imports, 2027, scenario::declared);
+    std::cout << "Surrender " << due.certificates << " by " << due.deadline << "\n";
+    if (first_purchase) {
+        auto lot = qc::holding_split(imports, 2027, held, *first_purchase, scenario::declared);
+        std::cout << "Sell back " << lot.refundable << " by " << lot.sell_back_by << "\n"
+                  << "At risk " << lot.at_risk << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-03-31 Minimum 0 Held 0
+2027-06-25 Buy 61 at 87.00
+2027-06-30 Minimum 61 Held 61
+2027-09-24 Buy 20 at 93.00
+2027-09-30 Minimum 81 Held 81
+2027-12-17 Buy 7 at 90.50
+2027-12-31 Minimum 88 Held 88
+Total EUR 7800.50
+Surrender 80 by 2028-09-30
+Sell back 8 by 2028-10-31
+At risk 0
+```
+
+## What it means
+
+The importer covers all four checks with three purchases costing **EUR 7,800.50** before fees. Surrender **80 by 30 September 2028** and request a refund for **eight by 31 October 2028**. If both go through, no certificates remain at risk of cancellation.
+
+## Variations
+
+- To test an earlier purchase, replace the last-Friday rule with the [lag strategy](/cookbook/lag-strategy).
+- If the year needs no purchases, the script still [checks surrender](/cookbook/annual-surrender) and skips the lot calculation.
+- If purchases span two years, [check the purchase years separately](/reference/holding-split#buying-the-following-year) and apply the obligation only once.
+
+This is the last recipe. To replay the year with your own rows, see [Load your data](/cookbook/load-your-data); for the full list, go back to the [Overview](/cookbook).

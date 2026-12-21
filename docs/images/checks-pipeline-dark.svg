@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" height="400" role="img" aria-labelledby="t d" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">Checks pipeline: TLA+ model, Rust engine, Python package</title>
+  <desc id="d">The TLA+ model supplies test cases for the Rust engine. The Python package calls the Rust engine.</desc>
+
+  <!-- boxes -->
+  <rect x="50" y="140" width="200" height="120" rx="12" fill="#7d97ff"/>
+  <g fill="#7d97ff" fill-opacity="0.12" stroke="#7d97ff" stroke-width="1.5">
+    <rect x="350" y="140" width="200" height="120" rx="12"/>
+    <rect x="650" y="140" width="200" height="120" rx="12"/>
+  </g>
+
+  <!-- arrows -->
+  <g fill="none" stroke="#7d97ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M264 200 H334"/><path d="M326 193 L335 200 L326 207"/>
+    <path d="M564 200 H634"/><path d="M626 193 L635 200 L626 207"/>
+  </g>
+  <g font-size="13" fill="#a0a6b0" text-anchor="middle">
+    <text x="300" y="166">supplies</text>
+    <text x="300" y="183">test cases</text>
+    <text x="600" y="183">called by</text>
+  </g>
+
+  <!-- TLA+ model -->
+  <text x="150" y="186" text-anchor="middle" font-size="18" font-weight="600" fill="#0f1115">TLA+ model</text>
+  <g font-size="14" fill="#0f1115" fill-opacity="0.9" text-anchor="middle">
+    <text x="150" y="212">Every reachable state,</text>
+    <text x="150" y="232">within bounds</text>
+  </g>
+
+  <!-- the rest -->
+  <g font-size="18" font-weight="600" fill="#e8eaed" text-anchor="middle">
+    <text x="450" y="186">Rust engine</text>
+    <text x="750" y="186">Python package</text>
+  </g>
+  <g font-size="14" fill="#a0a6b0" text-anchor="middle">
+    <text x="450" y="212">Matches the model on</text>
+    <text x="450" y="232">249,593 price cases</text>
+    <text x="750" y="212">Typed and tested,</text>
+    <text x="750" y="232">90% coverage or more</text>
+  </g>
+</svg>

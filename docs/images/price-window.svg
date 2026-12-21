@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" role="img" aria-labelledby="t d" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">The price window: a week's auctions, published the next Monday, on sale Tuesday to Monday; Easter 2027 moves it a day</title>
+  <desc id="d">A usual week: the auctions of 8 to 12 March 2027 are averaged, published on Monday 15 March and on sale from Tuesday 16 through Monday 22 March. Easter 2027: 25, 26 and 29 March are Commission holidays, so the average of the week of 22 March is published on Tuesday 30 March and on sale from Wednesday 31 March through Monday 5 April, and the previous price stays on sale through Tuesday 30 March.</desc>
+
+  <!-- Usual week -->
+  <text x="60" y="45" font-size="16" font-weight="600" fill="#2f3237">Usual week</text>
+  <line x1="60" y1="230" x2="1140" y2="230" stroke="#c4c8cf" stroke-width="2" stroke-linecap="round"/>
+  <g stroke="#c4c8cf" stroke-width="2" stroke-linecap="round"><line x1="60" y1="230" x2="60" y2="242"/><line x1="532" y1="230" x2="532" y2="242"/><line x1="1005" y1="230" x2="1005" y2="242"/></g>
+  <line x1="63" y1="210" x2="596" y2="210" stroke="#3a5ecc" stroke-opacity="0.35" stroke-width="6" stroke-linecap="round"/>
+  <text x="60" y="198" font-size="13" fill="#6b7280">Previous price</text>
+  <g fill="#3a5ecc"><circle cx="94" cy="176" r="6"/><circle cx="161" cy="152" r="6"/><circle cx="229" cy="168" r="6"/><circle cx="296" cy="144" r="6"/><circle cx="364" cy="160" r="6"/></g>
+  <line x1="424" y1="160" x2="554" y2="160" stroke="#3a5ecc" stroke-width="1.5" stroke-dasharray="4 5" stroke-linecap="round"/>
+  <path d="M552 155 L559 160 L552 165" fill="none" stroke="#3a5ecc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="566" y1="110" x2="566" y2="230" stroke="#2f3237" stroke-width="2" stroke-linecap="round"/>
+  <line x1="604" y1="160" x2="1069" y2="160" stroke="#3a5ecc" stroke-width="6" stroke-linecap="round"/>
+  <line x1="1076" y1="136" x2="1137" y2="136" stroke="#3a5ecc" stroke-opacity="0.35" stroke-width="6" stroke-linecap="round"/>
+  <text x="1140" y="124" text-anchor="end" font-size="13" fill="#6b7280">Next price</text>
+  <g font-size="16" font-weight="600" fill="#2f3237" text-anchor="middle"><text x="229" y="80">Auction week</text><text x="566" y="80">Published</text><text x="836" y="80">On sale</text></g>
+  <g font-size="14" fill="#6b7280" text-anchor="middle"><text x="229" y="102">The week's auctions, averaged</text><text x="566" y="102">Monday 15 March</text><text x="836" y="102">Tuesday 16 to Monday 22 March</text></g>
+  <g font-size="13" text-anchor="middle"><text x="94" y="260" fill="#2f3237" font-weight="400">M</text><text x="161" y="260" fill="#2f3237" font-weight="400">T</text><text x="229" y="260" fill="#2f3237" font-weight="400">W</text><text x="296" y="260" fill="#2f3237" font-weight="400">T</text><text x="364" y="260" fill="#2f3237" font-weight="400">F</text><text x="431" y="260" fill="#9aa0a6" font-weight="400">S</text><text x="499" y="260" fill="#9aa0a6" font-weight="400">S</text><text x="566" y="260" fill="#2f3237" font-weight="400">M</text><text x="634" y="260" fill="#3a5ecc" font-weight="600">T</text><text x="701" y="260" fill="#3a5ecc" font-weight="600">W</text><text x="769" y="260" fill="#3a5ecc" font-weight="600">T</text><text x="836" y="260" fill="#3a5ecc" font-weight="600">F</text><text x="904" y="260" fill="#9aa0a6" font-weight="400">S</text><text x="971" y="260" fill="#9aa0a6" font-weight="400">S</text><text x="1039" y="260" fill="#3a5ecc" font-weight="600">M</text><text x="1106" y="260" fill="#2f3237" font-weight="400">T</text></g>
+  <g font-size="13" fill="#6b7280" text-anchor="middle"><text x="94" y="280">8</text><text x="161" y="280">9</text><text x="229" y="280">10</text><text x="296" y="280">11</text><text x="364" y="280">12</text><text x="431" y="280">13</text><text x="499" y="280">14</text><text x="566" y="280">15</text><text x="634" y="280">16</text><text x="701" y="280">17</text><text x="769" y="280">18</text><text x="836" y="280">19</text><text x="904" y="280">20</text><text x="971" y="280">21</text><text x="1039" y="280">22</text><text x="1106" y="280">23</text></g>
+  <g font-size="13" fill="#6b7280"><text x="60" y="302">March 2027</text></g>
+
+  <!-- Easter 2027: 25, 26 and 29 March are Commission holidays -->
+  <text x="60" y="335" font-size="16" font-weight="600" fill="#2f3237">Easter 2027: Thursday 25, Friday 26 and Monday 29 March are Commission holidays</text>
+  <line x1="60" y1="520" x2="1140" y2="520" stroke="#c4c8cf" stroke-width="2" stroke-linecap="round"/>
+  <g stroke="#c4c8cf" stroke-width="2" stroke-linecap="round"><line x1="60" y1="520" x2="60" y2="532"/><line x1="532" y1="520" x2="532" y2="532"/><line x1="1005" y1="520" x2="1005" y2="532"/></g>
+  <rect x="268" y="424" width="124" height="96" rx="8" fill="#9aa0a6" fill-opacity="0.16" stroke="#9aa0a6" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <text x="330" y="416" text-anchor="middle" font-size="13" fill="#6b7280">Holidays</text>
+  <rect x="538" y="424" width="56" height="96" rx="8" fill="#9aa0a6" fill-opacity="0.16" stroke="#9aa0a6" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <text x="566" y="416" text-anchor="middle" font-size="13" fill="#6b7280">Holiday</text>
+  <line x1="63" y1="500" x2="664" y2="500" stroke="#3a5ecc" stroke-opacity="0.35" stroke-width="6" stroke-linecap="round"/>
+  <text x="60" y="488" font-size="13" fill="#6b7280">Previous price</text>
+  <g fill="#3a5ecc"><circle cx="94" cy="466" r="6"/><circle cx="161" cy="442" r="6"/><circle cx="229" cy="458" r="6"/></g>
+  <line x1="250" y1="450" x2="622" y2="450" stroke="#3a5ecc" stroke-width="1.5" stroke-dasharray="4 5" stroke-linecap="round"/>
+  <path d="M620 445 L627 450 L620 455" fill="none" stroke="#3a5ecc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="634" y1="400" x2="634" y2="520" stroke="#2f3237" stroke-width="2" stroke-linecap="round"/>
+  <line x1="671" y1="450" x2="1069" y2="450" stroke="#3a5ecc" stroke-width="6" stroke-linecap="round"/>
+  <line x1="1076" y1="426" x2="1137" y2="426" stroke="#3a5ecc" stroke-opacity="0.35" stroke-width="6" stroke-linecap="round"/>
+  <text x="1140" y="414" text-anchor="end" font-size="13" fill="#6b7280">Next price</text>
+  <g font-size="16" font-weight="600" fill="#2f3237" text-anchor="middle"><text x="161" y="370">Auction week</text><text x="634" y="370">Published</text><text x="870" y="370">On sale</text></g>
+  <g font-size="14" fill="#6b7280" text-anchor="middle"><text x="161" y="392">The week's auctions, averaged</text><text x="634" y="392">Tuesday 30 March</text><text x="870" y="392">Wednesday 31 March to Monday 5 April</text></g>
+  <g font-size="13" text-anchor="middle"><text x="94" y="550" fill="#2f3237" font-weight="400">M</text><text x="161" y="550" fill="#2f3237" font-weight="400">T</text><text x="229" y="550" fill="#2f3237" font-weight="400">W</text><text x="296" y="550" fill="#9aa0a6" font-weight="400">T</text><text x="364" y="550" fill="#9aa0a6" font-weight="400">F</text><text x="431" y="550" fill="#9aa0a6" font-weight="400">S</text><text x="499" y="550" fill="#9aa0a6" font-weight="400">S</text><text x="566" y="550" fill="#9aa0a6" font-weight="400">M</text><text x="634" y="550" fill="#2f3237" font-weight="400">T</text><text x="701" y="550" fill="#3a5ecc" font-weight="600">W</text><text x="769" y="550" fill="#3a5ecc" font-weight="600">T</text><text x="836" y="550" fill="#3a5ecc" font-weight="600">F</text><text x="904" y="550" fill="#9aa0a6" font-weight="400">S</text><text x="971" y="550" fill="#9aa0a6" font-weight="400">S</text><text x="1039" y="550" fill="#3a5ecc" font-weight="600">M</text><text x="1106" y="550" fill="#2f3237" font-weight="400">T</text></g>
+  <g font-size="13" fill="#6b7280" text-anchor="middle"><text x="94" y="570">22</text><text x="161" y="570">23</text><text x="229" y="570">24</text><text x="296" y="570">25</text><text x="364" y="570">26</text><text x="431" y="570">27</text><text x="499" y="570">28</text><text x="566" y="570">29</text><text x="634" y="570">30</text><text x="701" y="570">31</text><text x="769" y="570">1</text><text x="836" y="570">2</text><text x="904" y="570">3</text><text x="971" y="570">4</text><text x="1039" y="570">5</text><text x="1106" y="570">6</text></g>
+  <g font-size="13" fill="#6b7280"><text x="60" y="592">March 2027</text><text x="739" y="592">April</text></g>
+</svg>

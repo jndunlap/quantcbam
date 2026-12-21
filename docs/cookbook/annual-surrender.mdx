@@ -1,0 +1,106 @@
+---
+title: "Surrender for the year"
+description: "When the verified declaration arrives, compare it with your balance before buying more certificates."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+Use the annual estimate to plan ahead, then check it against the verified declaration.
+
+<Info>
+**Scenario:** the importer holds 88 certificates from 2027 and declares 80 for its four steel shipments.
+</Info>
+
+## You need
+
+- Save [`scenario.py` or `scenario.hpp`](/cookbook#the-scenario) beside your program.
+- The [four 2027 imports](/cookbook/load-your-data) and their import certificates.
+- The registry balance after the [December check](/cookbook/holding-at-quarter-end).
+- The verified declaration for 2027, in whole certificates.
+
+## Steps
+
+### 1. Estimate the shortfall
+
+While you wait for verification, compare the year's import certificates with the certificates already held.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import imports
+
+held = 88
+estimate = qc.surrender(imports, 2027)
+print("Annual estimate", estimate.certificates)
+print("Shortfall", max(estimate.certificates - held, 0))
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <algorithm>
+#include <cstdint>
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    const std::int64_t held = 88;
+    auto estimate = qc::surrender_due(scenario::imports, 2027);
+    std::cout << "Annual estimate " << estimate.certificates << "\n"
+              << "Shortfall " << std::max(estimate.certificates - held, std::int64_t{0}) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Annual estimate 175
+Shortfall 87
+```
+
+### 2. Replace the estimate with the declaration
+
+Pass `declared` and subtract the result from your balance.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import declared, imports
+
+held = 88
+due = qc.surrender(imports, 2027, declared=declared)
+print("Surrender", due.certificates, "by", due.deadline)
+print("Balance after surrender", held - due.certificates)
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <cstdint>
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    const std::int64_t held = 88;
+    auto due = qc::surrender_due(scenario::imports, 2027, scenario::declared);
+    std::cout << "Surrender " << due.certificates << " by " << due.deadline << "\n"
+              << "Balance after surrender " << held - due.certificates << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Surrender 80 by 2028-09-30
+Balance after surrender 8
+```
+
+## What it means
+
+The default values overstated this importer's emissions, so the estimated shortfall of 87 disappears. Surrender **80 certificates by 30 September 2028** and set aside the remaining eight for a sell-back request. The deadline falls on a Saturday, so arrange the surrender in advance.
+
+## Variations
+
+- If the declaration exceeds your balance, [price the extra purchase](/cookbook/price-on-a-day) for the day payment will clear.
+- If you cross 50,000 kg only in the last quarter, check [annual liability](/reference/surrender-due#edge-cases) even when the December minimum is zero.
+- For imports from 2026, check the [separate price rule](/rulebook#weekly-price).
+
+**Next:** [Sell back the excess](/cookbook/selling-certificates-back)

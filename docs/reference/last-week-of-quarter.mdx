@@ -1,0 +1,320 @@
+---
+title: "last_week_of_quarter"
+description: "Check whether today's weekly decision is the last chance to buy before quarter end."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+Whether a weekly decision on `as_of` is your last chance to buy before the quarter-end check.
+
+Python uses [`qc.last_week`](/reference/batches#last_week). Pass `fill_lag` to allow for payment delays. The older Python name `last_week_of_quarter` raises `DeprecationWarning`. C++ keeps `qc::last_week_of_quarter`.
+
+<CodeGroup>
+```python Python wrap
+def last_week(
+    as_of: DateLike, *, holidays: Iterable[DateLike] = (), fill_lag: int = 0
+) -> bool: ...
+```
+
+```cpp C++ wrap
+namespace quant_cbam {
+bool last_week_of_quarter(Date as_of, View<Date> holidays = {}, std::int64_t fill_lag = 0);
+bool last_week(Date as_of, std::int64_t fill_lag = 0, View<Date> holidays = {});
+}
+```
+</CodeGroup>
+
+## Parameters
+
+| Name | Python type | C++ type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `as_of` | [DateLike](/reference/types#datelike): a `date`, `datetime`, `Timestamp`, NumPy `datetime64` or `"YYYY-MM-DD"` text | `Date` | required | The decision day. Skip closed days. |
+| `holidays` | iterable of DateLike | `View<Date>` | `()`, none | Commission holidays. Pass a list, even of one date. |
+| `fill_lag` | `int` | `std::int64_t` | `0` | Commission working days to cleared funds. |
+
+## Returns
+
+A `bool`. From 2027, the result is **`True`** if this decision's order can clear by quarter end and no later [weekly decision](/concepts/last-week#the-decision-day-convention) is open and can still clear in time. It can be `True` on a holiday, so skip closed days yourself. Before 2027 it returns **`False`**.
+
+With a `fill_lag`, each order is placed on its first valid day under C(2026) 8367 Art. 13(1): the decision day, or the first later working day whose payment stays in the same weekly sale window ([`order_valid`](/reference/batches#order_valid); [reading R-26](/readings#r-26-an-order-held-back-to-its-sale-window)). So `True` means the order can actually clear.
+
+<Warning>
+The default assumes same-day clearing and does not test the sale window. Set `fill_lag=2` for a transfer taking two Commission working days.
+</Warning>
+
+## Example
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+friday = "2027-12-17"
+print(qc.last_week(friday))
+print(qc.last_week(friday, holidays=["2027-12-24", "2027-12-31"]))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    qc::Date friday{2027, 12, 17};
+    bool without_holidays = qc::last_week_of_quarter(friday);
+    bool with_holidays = qc::last_week_of_quarter(
+        friday, {qc::Date{2027, 12, 24}, qc::Date{2027, 12, 31}});
+    std::cout << (without_holidays ? "True" : "False") << "\n";
+    std::cout << (with_holidays ? "True" : "False") << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+False
+True
+```
+
+The first call assumes no holidays. The second passes the two remaining Fridays, 24 and 31 December, as holidays under the [2027 Commission calendar](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX%3A32025D04102#page=1). With same-day payment, **17 December** is the last open Friday.
+
+<Accordion title="Find your last day to buy">
+
+Only the calendar date matters. Python accepts a `datetime` directly. In C++, extract the date from the timestamp.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+from datetime import datetime
+
+decision = datetime(2027, 9, 30, 9, 30)
+print(qc.last_week(decision))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <ctime>
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::tm decision{};  // 30 September 2027, 09:30
+    decision.tm_year = 2027 - 1900;
+    decision.tm_mon = 9 - 1;
+    decision.tm_mday = 30;
+    decision.tm_hour = 9;
+    decision.tm_min = 30;
+
+    // A qc::Date has no time of day: pass the calendar date.
+    qc::Date day{decision.tm_year + 1900, decision.tm_mon + 1, decision.tm_mday};
+    std::cout << (qc::last_week_of_quarter(day) ? "True" : "False") << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+True
+```
+
+Suppose 30 June is closed. Passing that single date in `holidays` moves the last Wednesday to 23 June.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+from datetime import date
+
+closed = (date(2027, 6, 30),)
+print(qc.last_week(date(2027, 6, 23), holidays=closed))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Date> closed = {{2027, 6, 30}};
+    bool last = qc::last_week_of_quarter(qc::Date{2027, 6, 23}, closed);
+    std::cout << (last ? "True" : "False") << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+True
+```
+
+With no holidays supplied, checking every Wednesday gives one final Wednesday per quarter.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+from datetime import date, timedelta
+
+for week in range(52):
+    day = date(2027, 1, 6) + timedelta(weeks=week)
+    if qc.last_week(day):
+        print(day)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <ctime>
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+// The day n days after d, by the C library's calendar arithmetic.
+qc::Date add_days(qc::Date d, int n) {
+    std::tm t{};
+    t.tm_year = d.year - 1900;
+    t.tm_mon = d.month - 1;
+    t.tm_mday = d.day + n;
+    t.tm_hour = 12;
+    std::mktime(&t);
+    return {t.tm_year + 1900, t.tm_mon + 1, t.tm_mday};
+}
+
+int main() {
+    for (int week = 0; week < 52; ++week) {
+        qc::Date day = add_days(qc::Date{2027, 1, 6}, 7 * week);
+        if (qc::last_week_of_quarter(day))
+            std::cout << day << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-03-31
+2027-06-30
+2027-09-29
+2027-12-29
+```
+
+</Accordion>
+
+<Accordion title="Do I need certificates that day?">
+
+The function returns `False` before 2027, even on the final day of the quarter.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+for day in ("2026-09-30", "2027-09-30"):
+    print(day, qc.last_week(day))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    for (const char *day : {"2026-09-30", "2027-09-30"}) {
+        bool last = qc::last_week_of_quarter(qc::Date::parse(day));
+        std::cout << day << " " << (last ? "True" : "False") << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2026-09-30 False
+2027-09-30 True
+```
+
+March's [minimum](/reference/required-holding) stays zero.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+day = "2027-03-31"
+goods = [qc.Import("2027-03-01", mass_kg=60_000, certificates=120)]
+print(qc.last_week(day), qc.holding(goods, day, supplied=True))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    qc::Date day{2027, 3, 31};
+    std::vector<qc::Import> goods = {{qc::Date{2027, 3, 1}, 60'000, 120}};
+    std::cout << (qc::last_week_of_quarter(day) ? "True" : "False") << " "
+              << qc::required_holding(goods, day) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+True 0
+```
+
+</Accordion>
+
+## Edge cases
+
+The seven days before the check, and the years outside it:
+
+- **From 2027 without holidays**, the quarter-end day and the six days before it return `True`. The preceding day returns `False`.
+- **A holiday on the last Friday** moves the last open Friday earlier. Other weekdays keep their own schedules ([example](#example)).
+- **Before 2027** the answer is `False`: there is no holding check.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+for day in ("2026-12-28", "2027-03-24", "2027-03-25", "2027-03-31"):
+    print(day, qc.last_week(day))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    for (const char *day : {"2026-12-28", "2027-03-24", "2027-03-25", "2027-03-31"})
+        std::cout << day << " " << (qc::last_week_of_quarter(qc::Date::parse(day)) ? "True" : "False") << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2026-12-28 False
+2027-03-24 False
+2027-03-25 True
+2027-03-31 True
+```
+
+## Raises
+
+- **[InvalidInput](/reference/errors#invalidinput)**: a date that isn't a real day, or `holidays` given a single date instead of a list. In C++ a single date doesn't compile.
+- **[InputError](/reference/errors#inputerror)**: an input error from a newer native library that has no class of its own here (code 1 to 99).
+- **[EngineError](/reference/errors#engineerror)**: an internal fault, or in C++ a native library with the wrong ABI version. Report it.
+
+## See also
+
+- [The last week of the quarter](/concepts/last-week): the convention.
+- [Find your last day to buy](/cookbook/last-chance-to-buy): a worked case.

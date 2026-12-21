@@ -1,0 +1,134 @@
+---
+title: "Production review"
+description: "Check a release against independent interpretations, importer records and Commission prices."
+---
+
+Use this checklist before a desk relies on a calculation. Keep signed records,
+portfolio extracts and exceptions outside the repository. A passing [validation](/validation)
+run establishes agreement with the implementation's stated rules. Independent review
+must also establish whether those rules and the input data fit the desk.
+
+## Regulatory decisions
+
+All decisions below are open. Send the reviewer only the
+[blank worksheet](https://github.com/jndunlap/quantcbam/blob/main/engine/reference/desk-review.md)
+and legislation first.
+Ask them to write down expected outcomes before they see the engine results.
+Compare their answers with the [rulebook](/rulebook) and record disagreements.
+
+| Review | Question for independent compliance or legal review | Current implementation |
+| --- | --- | --- |
+| Price source | Which sales count, and what happens at exactly €80.105? | Caller filters eligible auctions. Successful sales are weighted by volume. A tie rounds up to €80.11. |
+| First weekly fixing | Where do 28 December 2026 and 1 January 2027 belong? | December goes to Q4 alone. The weekly period starts on 1 January. An earlier reconstructed carry is labelled. |
+| Missing auctions | Is a cancelled week equivalent to an unscheduled week? | A fully cancelled week can carry. Check feed completeness and the supplied calendar separately. |
+| Payment window | What happens if publication moves for a holiday or cash clears after a change? | Calendar inputs determine the window. The order check uses the fill date. Confirm the desk's settlement convention. |
+| Holding | When does an importer crossing 50,000 kg in Q1 first need to hold? What does an odd net base of 11 require? | For a threshold-covered importer from 2027, Q2 is the first check. Half of 11 rounds up to 6. Validate the net certificate inputs separately. |
+| September | Do older lots and already surrendered certificates count? | Account defaults count earlier vintages still held and exclude Q3 surrenders. Test both sides of the surrender date. |
+| Repurchase and expiry | Which lots can be returned after surrender and which expire? | Check ordinary lots separately from purchases for 2026. Remaining cap alone cannot establish return eligibility. The model cancels the special class on 1 November 2027. |
+
+Review [Regulation 2023/956 as amended, Arts. 20–24](https://eur-lex.europa.eu/eli/reg/2023/956/2025-10-20/eng),
+[Implementing Regulation 2025/2548](https://eur-lex.europa.eu/eli/reg_impl/2025/2548/oj/eng)
+and [payment terms, Art. 13(1)](https://data.consilium.europa.eu/doc/document/ST-16474-2026-INIT/en/pdf#page=20).
+Confirm the applicable versions and effective dates for the proposed use.
+The full register of assumptions is in `engine/reference/fixing.md` under
+**OPEN points** and `engine/reference/account.md` sections 4 and 10.
+
+## Private reconciliation
+
+Build from a pinned checkout. Run these commands from its root. The checks read
+local CSV files and print counts, line numbers and field names. They send nothing
+and write no report. Use pseudonymous IDs even for local runs.
+
+```sh
+scripts/build-python.sh
+export PYTHONPATH="$PWD/python"
+python3 python/bench/reconcile.py portfolio \
+  --imports /private/imports.csv --controls /private/desk.csv --as-of 2027-04-01
+```
+
+Use actual imports only, one full row per revision, with these exact headers.
+The examples are synthetic. The second revision was unknown at the cutoff.
+
+```csv
+declarant,record_id,date,known_on,mass_kg,certificates
+A,x,2027-01-03,2027-01-04,50001,11
+A,x,2027-01-03,2027-04-02,50001,19
+```
+
+```csv
+declarant,year,as_of,holding,estimated_due,purchased,repurchased,remaining_cap
+A,2027,2027-04-01,6,11,5,2,3
+```
+
+Use independent desk totals at the same cutoff. Supply every visible declarant
+and import year exactly once. Mass is kg. All other quantities are whole
+certificates. Use net import certificates and ordinary purchases and returns.
+Leave holding empty for past years and the last three fields empty for 2026.
+`purchased` and `repurchased` are inputs. The checker compares the holding
+requirement, estimated surrender and remaining cap. It does not validate upstream
+emissions, verified declarations, lot balances or payment settlement. Inventory
+and cash still require separate reconciliation.
+
+## Commission releases
+
+Use the [Commission price series](https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism/price-cbam-certificates_en)
+for publication dates and prices. The supplied Q1–Q3 controls use auction totals
+from `engine/reference/fixing.md`. The original auction rows stay local.
+
+```sh
+python3 python/bench/reconcile.py prices \
+  --auctions /private/auctions.csv --controls python/bench/commission-2026.csv \
+  --first 2026Q1 --last 2026Q3 --as-of 2026-12-20
+```
+
+Auction columns are `date,auction,status,clearing_price,volume`. Use distinct
+labels per date, successful or cancelled status, positive volume and EUR to
+one or two decimals. Leave cancelled prices empty. Supply the auction history
+as known at release time. Revised files can change a historical result.
+
+After each publication, extend a private copy of the controls in calendar order.
+Set both endpoints explicitly so omissions at either end fail. Use `2026Q4`,
+then `2026-W53` for 1–3 January and `2027-W01` onward. Supply only published
+periods. The exact control header is `period,published_on,price_eur,auctions,volume`.
+Use two decimal places and independently sourced successful auction counts
+and allowance volumes. Confirm zero activity with the auction calendar.
+Include the source week for a carry. The price calculation never sees the
+published value. The release date is a supplied cutoff, not independently verified.
+
+For either command, **0** means exact agreement, **1** means differences and
+**2** means invalid or incomplete evidence. Stop on either nonzero exit.
+Two extracts that both omit an importer or auction can still agree.
+Reconcile the source population to an independent register first.
+
+## Release record
+
+Record the following in the desk's own control system for each decision.
+
+- Reviewer, role, date, legal source and applicable version
+- Commit, package hash, platform, ABI, calendar and input snapshot identifiers
+- Scope, independent expected answers, observed differences and exceptions
+- Decision, restrictions, remediation owner and next review trigger
+
+Keep the existing desk calculation authoritative during parallel operation.
+Require independent sign-off on exceptions before relying on the new result.
+Repeat after changes to rules, data sources or software. Reproduce the
+[benchmark](https://github.com/jndunlap/quantcbam/blob/main/python/bench/README.md#reproduce-a-run)
+on separate hardware before relying on timings.
+
+## Compatibility policy
+
+Pin the exact build and record its ABI at release time.
+Two development builds with the same package version can differ.
+
+- Within a 0.x minor line, patches preserve documented Python and C++ calls,
+  units, defaults, result fields and error codes. Breaking changes require a
+  new minor line before 1.0 and a major release thereafter. Document the
+  migration and deprecate old calls for a release when feasible.
+- Existing C calls and layouts remain compatible within an ABI major.
+  Group additions into one ABI minor bump per release. Changes to existing
+  layouts or signatures require a new major. Rebuild packages together.
+- Numerical corrections must identify affected dates, old and new answers and
+  their source. Replay affected controls before rollout, even for a patch.
+- Review `python/tests/contract.txt` changes explicitly. The test covers public
+  Python call shapes, data fields, error codes and a digest of C declarations.
+  C++ consumer builds check source examples. None can detect every semantic change.

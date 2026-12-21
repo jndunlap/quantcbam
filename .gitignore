@@ -1,0 +1,21 @@
+/tools/
+# Local builds of the former Python package
+/python/euets/
+*_TTrace_*
+.tlacache/
+__pycache__/
+engine/target/
+engine/results/*/sample_paths.csv
+# ICE market data is licensed to the user: never commit a cache or download of it
+**/euets/ice/
+ice-cache/
+*.ice-cache/
+icefutures_EOD_*.csv
+iceoptions_EOD_*.csv
+NDEX_*Settlements_*.csv
+# The README's try-it folder of SYNTHETIC ICE-format files
+/ice-try/
+.hypothesis/
+# The C++ package build and its archives (scripts/package-cpp.sh)
+/build/
+/dist/

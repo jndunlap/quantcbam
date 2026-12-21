@@ -1,0 +1,52 @@
+# Ruff settings for the Python package (python/).
+# scripts/check-python.sh runs `ruff check` and `ruff format --check` with these. Ruff is not a dependency: see that script.
+target-version = "py39"
+line-length = 120
+include = ["python/**/*.py"]
+
+[format]
+# Keep the code's own quote style; the formatter only fixes layout.
+quote-style = "preserve"
+# The lag strategy example keeps the user's own layout (aligned assignments and comments).
+exclude = ["python/examples/lag_strategy.py"]
+
+[lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "B",        # bugbear
+    "UP",       # pyupgrade, for the py39 target
+    "I",        # import order
+    "SIM",      # simplifications
+    "C90",      # complexity
+    "PL",       # pylint
+    "RUF",      # ruff's own
+    "Q003",     # no escaped quotes where the other quote would do
+    "BLE",      # blind except: each one says why with a noqa
+]
+ignore = [
+    "E501",     # line length is the formatter's job; long strings and URLs stay whole
+    "PLR2004",  # magic values: a domain library compares with its rule numbers (2026, 52 weeks, 100 cents)
+    "PLC0415",  # imports inside functions: used on purpose, to keep import time low and avoid cycles
+    "PLR0913",  # many arguments: the lag strategy example takes its seven inputs as the sketch does
+    "PLR0917",  # many positional arguments: same
+    "RUF022",   # __all__ is in reading order: the three functions first
+    "PLW2901",  # a loop variable normalised in place (`row = dict(row)`) reads better than a second name
+    "PLR0124",  # `x != x` is the NaN test, for floats and Decimals alike
+    "RUF001", "RUF002", "RUF003",  # the docs use typographic characters (×, –, ’) on purpose
+]
+
+[lint.mccabe]
+max-complexity = 12
+
+[lint.pylint]
+max-branches = 15
+max-returns = 10  # a dispatch on the type of a value returns early from each case
+max-statements = 60
+
+[lint.per-file-ignores]
+# Tests and examples read better with plain asserts on literals and local helpers.
+# Class-level test data (RUF012) is read, never changed.
+# Tests set sys.path before they import the package (E402).
+"python/tests/**" = ["PLR0915", "C901", "PLR0912", "RUF012", "E402"]
+"python/examples/**" = ["T201"]

@@ -1,0 +1,123 @@
+---
+title: "Many clients"
+description: "Run the quarterly checks for each of the firm's clients, then add the purchases the firm needs to hedge."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+The firm sells price locks to four clients. Each is its own [CBAM declarant](/glossary#cbam-declarant), with its own registry account, so apply the [50,000 kg threshold](/concepts/fifty-percent-rule#the-50000-kg-threshold) to each separately. The firm only adds up what it must hedge. Combining North and South would wrongly treat two exempt 30,000 kg importers as one liable 60,000 kg importer.
+
+## You need
+
+- Save [`scenario.py` or `scenario.hpp`](/cookbook#the-scenario) beside your program for the steel client. The other three clients below are fictional too.
+- Use one table per importer. Each starts 2027 with no certificates and buys only the quarter-end shortfall. Use verified declarations after year end.
+
+## Run one batch per client
+
+Ask for the four [quarter-end holdings](/reference/batches#holding) from the same rows. Compare each December balance with that client's [annual surrender](/reference/batches#surrender). Calculate any extra purchase **before** adding the clients together.
+
+This replay treats imports as known on arrival. In C++, `qc::prepare` builds one [book](/reference/batches#prepare-a-book) per client. Use it for both the quarterly holdings and the annual surrender.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import imports, declared
+
+clients = [
+    ("Steel", imports, declared),
+    ("Cement", [qc.Import("2027-05-10", 55_000, 30)], 18),
+    ("North", [qc.Import("2027-02-15", 30_000, 24)], None),
+    ("South", [qc.Import("2027-02-22", 30_000, 26)], None),
+]
+ends = ["2027-03-31", "2027-06-30", "2027-09-30", "2027-12-31"]
+totals = [0] * 6
+print("Client Mar Jun Sep Dec Due Extra")
+for name, rows, verified in clients:
+    held = qc.holding(rows, ends)
+    due = qc.surrender(rows, 2027, declared=verified).certificates
+    row = [*held, due, max(due - held[-1], 0)]
+    print(name, *row)
+    totals = [a + b for a, b in zip(totals, row)]
+
+print("Total", *totals)
+mar, jun, sep, dec, due, extra = totals
+print("New EUAs", mar, jun - mar, sep - jun, dec - sep, extra)
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <algorithm>
+#include <array>
+#include <iostream>
+#include <optional>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    struct Client {
+        const char *name;
+        std::vector<qc::Import> rows;
+        std::optional<std::int64_t> declared;
+    };
+    Client clients[] = {
+        {"Steel", scenario::imports, scenario::declared},
+        {"Cement", {{{2027, 5, 10}, 55'000, 30}}, 18},
+        {"North", {{{2027, 2, 15}, 30'000, 24}}, std::nullopt},
+        {"South", {{{2027, 2, 22}, 30'000, 26}}, std::nullopt},
+    };
+    const qc::Date ends[] = {{2027, 3, 31}, {2027, 6, 30},
+                             {2027, 9, 30}, {2027, 12, 31}};
+    std::array<std::int64_t, 6> totals{};
+    std::cout << "Client Mar Jun Sep Dec Due Extra\n";
+    for (const auto &client : clients) {
+        auto book = qc::prepare(client.rows);
+        auto held = book.holding(ends);
+        auto due = book.surrender(2027, client.declared).certificates;
+        auto extra = std::max<std::int64_t>(due - held.back(), 0);
+        std::array<std::int64_t, 6> row = {
+            held[0], held[1], held[2], held[3], due, extra
+        };
+        std::cout << client.name;
+        for (std::size_t i = 0; i < row.size(); ++i) {
+            totals[i] += row[i];
+            std::cout << " " << row[i];
+        }
+        std::cout << "\n";
+    }
+    std::cout << "Total";
+    for (auto n : totals) std::cout << " " << n;
+    auto [mar, jun, sep, dec, due, extra] = totals;
+    std::cout << "\nNew EUAs " << mar << " " << jun - mar << " " << sep - jun
+              << " " << dec - sep << " " << extra << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Client Mar Jun Sep Dec Due Extra
+Steel 0 61 81 88 80 0
+Cement 0 0 15 15 18 3
+North 0 0 0 0 0 0
+South 0 0 0 0 0 0
+Total 0 61 96 103 98 3
+New EUAs 0 61 35 7 3
+```
+
+## Size the firm's hedge
+
+Use one EUA of futures exposure per new certificate, as in [Size and unwind the hedge](/cookbook/price-lock). The quarterly columns above are balances. The table below shows the **additional exposure** at each step.
+
+| Purchase for | Steel | Cement | Total EUAs |
+| --- | ---: | ---: | ---: |
+| 31 March 2027 | 0 | 0 | 0 |
+| 30 June 2027 | 61 | 0 | 61 |
+| 30 September 2027 | 20 | 15 | 35 |
+| 31 December 2027 | 7 | 0 | 7 |
+| Surrender by 30 September 2028 | 0 | 3 | 3 |
+
+The firm sees 103 held and 98 due. **Cement still needs three.** Steel's eight spare certificates stay in its account. Check [sell-back](/cookbook/selling-certificates-back) for Steel separately.
+
+Group purchases by [source week](/cookbook/price-lock) before unwinding the hedge. Clients who pay on different dates can settle against different fixings.
+
+**Next:** [Load your data](/cookbook/load-your-data)

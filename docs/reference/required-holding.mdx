@@ -1,0 +1,360 @@
+---
+title: "required_holding"
+description: "Calculate the minimum number of CBAM certificates to hold at the end of a quarter."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+Find the minimum number of CBAM certificates to hold at the end of the quarter containing `as_of`.
+
+Python uses [`qc.holding`](/reference/batches#holding). Pass `supplied=True` for this single-date calculation, which treats every supplied row as known. Omit it for dated replay. The older Python name `required_holding` raises `DeprecationWarning`. C++ keeps `qc::required_holding`.
+
+<CodeGroup>
+```python Python wrap
+def holding(
+    imports: Obligation | Iterable[Import | Mapping[str, Any]],
+    as_of: DateLike,
+    *,
+    supplied: Literal[True],
+) -> int: ...
+```
+
+```cpp C++ wrap
+namespace quant_cbam {
+std::int64_t required_holding(View<Import> imports, Date as_of);
+std::int64_t required_holding(const Obligation &obligation, Date as_of);
+}
+```
+</CodeGroup>
+
+## Parameters
+
+| Name | Python type | C++ type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `imports` (C++ `obligation`) | [Obligation](/reference/types#obligation), or an iterable of [Import](/reference/types#import) or mappings | `View<Import>` or `const Obligation &` | required | Each import gives `date`, `mass_kg` (kg net mass) and `certificates` (whole certificates). One importer per call; leave out electricity and hydrogen. |
+| `as_of` | [DateLike](/reference/types#datelike): a `date`, `datetime`, `Timestamp`, NumPy `datetime64` or `"YYYY-MM-DD"` text | `Date` | required | Any day in the quarter to check. |
+
+Run the calculation separately for each importer. Two importers with 30,000 kg each fall below the threshold. Combining their rows would make quantcbam count 60,000 kg for one importer.
+
+Pass only [imports you knew about or expected](/concepts/fifty-percent-rule#which-imports-to-pass) on `as_of`. Every row dated from 1 January through the end of that quarter counts, including rows after `as_of`.
+
+<Warning>
+With `supplied=True` or C++ `qc::required_holding`, passing a full year of actual imports lets a backtest see the rest of the quarter in advance. For a backtest, omit `supplied=True` in Python or use `qc::holding` in C++. For a breakdown by date, C++ also offers `qc::holding_details`.
+
+An actual import counts once both its import date and `known_on` have arrived. If you omit `known_on`, it defaults to the import date. Give each forecast its own `known_on` date.
+</Warning>
+
+## Returns
+
+An `int` in whole certificates. The [minimum holding](/concepts/fifty-percent-rule#what-counts-as-held) is zero before 2027. From 2027, it stays zero unless total imports since 1 January exceeded 50,000 kg by the end of an earlier quarter that year. Once the rule applies, halve the total import certificates from 1 January through quarter end and round up.
+
+## Example
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+year = qc.Obligation([
+    qc.Import("2027-02-01", mass_kg=60_000, certificates=101),
+    qc.Import("2027-05-01", mass_kg=10_000, certificates=20),
+])
+print("March", qc.holding(year, "2027-03-15", supplied=True))
+print("June", qc.holding(year, "2027-05-02", supplied=True))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> imports = {
+        {qc::Date{2027, 2, 1}, 60'000, 101},  // date, mass_kg, certificates
+        {qc::Date{2027, 5, 1}, 10'000, 20},
+    };
+    qc::Obligation year(imports);
+    std::cout << "March " << qc::required_holding(year, qc::Date{2027, 3, 15}) << "\n";
+    std::cout << "June " << qc::required_holding(year, qc::Date{2027, 5, 2}) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+March 0
+June 61
+```
+
+**61 certificates** on 30 June. February's import exceeds [50,000 kg](/concepts/fifty-percent-rule#the-50000-kg-threshold). Round half of 121 (60.5) up.
+
+<Accordion title="How to pass imports">
+
+With no imports, the minimum holding is zero.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+print(qc.holding(qc.Obligation(), "2027-06-30", supplied=True))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::cout << qc::required_holding(qc::Obligation(), qc::Date{2027, 6, 30}) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+0
+```
+
+Python accepts whole numbers as text in a mapping. In C++, convert the two numeric fields to integers before building the import.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+row = {
+    "date": "2027-02-01",
+    "mass_kg": "60000",
+    "certificates": "120",
+}
+print(qc.holding([row], "2027-06-30", supplied=True))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <map>
+#include <string>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::map<std::string, std::string> row = {
+        {"date", "2027-02-01"},
+        {"mass_kg", "60000"},
+        {"certificates", "120"},
+    };
+    qc::Import import{qc::Date::parse(row["date"]), std::stoll(row["mass_kg"]),
+                      std::stoll(row["certificates"])};
+    std::cout << qc::required_holding({import}, qc::Date{2027, 6, 30}) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+60
+```
+
+The same `Obligation` gives the same minimum on both April dates because the imports and quarter are unchanged.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+row = qc.Import("2027-01-10", mass_kg=60_000, certificates=120)
+goods = qc.Obligation([row])
+for day in ("2027-04-07", "2027-04-14"):
+    print(day, qc.holding(goods, day, supplied=True))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> rows = {{qc::Date{2027, 1, 10}, 60'000, 120}};
+    qc::Obligation goods(rows);
+    for (qc::Date day : {qc::Date{2027, 4, 7}, qc::Date{2027, 4, 14}})
+        std::cout << day << " " << qc::required_holding(goods, day) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-04-07 60
+2027-04-14 60
+```
+
+</Accordion>
+
+<Accordion title="How many should I buy?">
+
+Two imports of one [import certificate](/glossary#import-certificates) each give a total of two. Halving that total gives a minimum of one.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+goods = [
+    qc.Import("2027-01-10", mass_kg=30_000, certificates=1),
+    qc.Import("2027-01-11", mass_kg=30_000, certificates=1),
+]
+print(qc.holding(goods, "2027-06-30", supplied=True))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> goods = {
+        {qc::Date{2027, 1, 10}, 30'000, 1},
+        {qc::Date{2027, 1, 11}, 30'000, 1},
+    };
+    std::cout << qc::required_holding(goods, qc::Date{2027, 6, 30}) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+1
+```
+
+Subtract the certificates you hold in your CBAM registry account. Buy any shortfall.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+goods = [qc.Import("2027-02-01", mass_kg=60_000, certificates=101)]
+minimum = qc.holding(goods, "2027-06-30", supplied=True)
+for held in (40, 51, 60):
+    print("Held", held, "buy", max(0, minimum - held))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> goods = {{qc::Date{2027, 2, 1}, 60'000, 101}};
+    std::int64_t minimum = qc::required_holding(goods, qc::Date{2027, 6, 30});
+    for (std::int64_t held : {40, 51, 60}) {
+        std::int64_t buy = std::max<std::int64_t>(0, minimum - held);
+        std::cout << "Held " << held << " buy " << buy << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Held 40 buy 11
+Held 51 buy 0
+Held 60 buy 0
+```
+
+This import exceeds the mass threshold but adds zero certificates, so the minimum remains zero.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+goods = [qc.Import("2027-02-01", mass_kg=60_000, certificates=0)]
+print(qc.holding(goods, "2027-06-30", supplied=True))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> goods = {{qc::Date{2027, 2, 1}, 60'000, 0}};
+    std::cout << qc::required_holding(goods, qc::Date{2027, 6, 30}) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+0
+```
+
+</Accordion>
+
+## Edge cases
+
+Where the answer is zero or jumps:
+
+- **Exactly 50,000 kg** in the year is not liable; one more kilogram is.
+- **31 March** is always zero: the holding is first due at the end of the quarter after the threshold is crossed, and the mass restarts each year ([open point 16](/rulebook#open-points)).
+- **Before 2027** the answer is zero.
+- **Imports after the quarter end** or from other years are ignored.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+for kg in (50_000, 50_001):
+    print(kg, "kg:", qc.holding([qc.Import("2027-02-01", kg, 100)], "2027-06-30", supplied=True))
+january = [qc.Import("2027-01-15", 60_000, 100)]
+for day in ("2026-12-31", "2027-03-31", "2027-06-30"):
+    print(day, qc.holding(january, day, supplied=True))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    for (std::int64_t kg : {50000, 50001}) {
+        std::vector<qc::Import> rows = {{qc::Date{2027, 2, 1}, kg, 100}};
+        std::cout << kg << " kg: " << qc::required_holding(rows, qc::Date{2027, 6, 30}) << "\n";
+    }
+    std::vector<qc::Import> january = {{qc::Date{2027, 1, 15}, 60000, 100}};
+    for (const char *day : {"2026-12-31", "2027-03-31", "2027-06-30"})
+        std::cout << day << " " << qc::required_holding(january, qc::Date::parse(day)) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+50000 kg: 0
+50001 kg: 50
+2026-12-31 0
+2027-03-31 0
+2027-06-30 50
+```
+
+## Raises
+
+- **[InvalidInput](/reference/errors#invalidinput)** for an invalid date, a negative or fractional mass or certificate count, or an `obligation` that is neither an `Obligation` nor an iterable of valid import rows.
+- **[InputError](/reference/errors#inputerror)**: an input error from a newer native library that has no class of its own here (code 1 to 99).
+- **[EngineError](/reference/errors#engineerror)**: an internal fault, or in C++ a native library with the wrong ABI version. Report it.
+
+## See also
+
+- [The 50% rule](/concepts/fifty-percent-rule): the rule and the threshold.
+- [Plan quarter-end holdings](/cookbook/holding-at-quarter-end): a worked case.

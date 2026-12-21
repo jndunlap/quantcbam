@@ -1,0 +1,135 @@
+---
+title: "Glossary"
+description: "The words these docs use, from EUA and CBAM certificate to price in force, import certificates and look-ahead, each in a few lines."
+---
+
+"Reg." means Regulation (EU) 2023/956. The rules: [Rulebook](/rulebook).
+
+## Auction
+
+A primary auction of EU ETS allowances, on the common or Germany's opt-out platform. Pass every platform, no ETS2 ([`Auction`](/reference/types#auction)).
+
+## CBAM
+
+The Carbon Border Adjustment Mechanism: importers of certain goods pay for their embedded emissions with CBAM certificates.
+
+## CBAM certificate
+
+One tonne of CO2 equivalent embedded in imported goods. From 2027 it costs the [price in force](#price-in-force) on the day bought. Certificates for 2026 emissions cost the 2026 price of the quarter of import instead, even when bought in 2027 ([Rulebook](/rulebook#weekly-price)).
+
+## CBAM declarant
+
+The authorised person that holds CBAM certificates on its account in the CBAM registry and surrenders them each year (Reg. Art. 22(1) and (2)). The 50% rule applies to it ([details](/concepts/fifty-percent-rule)).
+
+quantcbam covers one declarant importing for itself. A representative acting for several importers is outside its scope. The functions count only the imports you pass, so pass one importer's imports per call. Two importers of 30,000 kg each need no certificates alone, but pooled in one call they cross the 50,000 kg threshold.
+
+## CBAM registry
+
+Where a declarant's certificates are held. Your registry balance is what counts as held at a [quarter-end check](#quarter-end-check) ([What counts as held](/concepts/fifty-percent-rule#what-counts-as-held)).
+
+## Cancellation
+
+On 1 November each year, certificates bought in the year before last that are still on the account are cancelled without compensation (Reg. Art. 24(1)). Certificates for 2026 emissions are cancelled on 1 November 2027 ([Rulebook](/rulebook#cancellation)).
+
+## Carried
+
+A week with no auctions, or all cancelled, takes the last auction week's price (Reg. Art. 21(1)). From 2026 auctions, it's `reconstructed` ([details](/concepts/price-in-force#carried-and-reconstructed)).
+
+## Clearing price
+
+The single price an auction sells at, in EUR.
+
+## Commission working day
+
+Monday to Friday, except Commission holidays. Pass them as `holidays=`; none are assumed. The Commission adopts each year's list in a decision published in the Official Journal, such as [C/2025/4102](http://data.europa.eu/eli/C/2025/4102/oj) for 2027 and [C/2026/3802](http://data.europa.eu/eli/C/2026/3802/oj) for 2028. Each lists holidays for staff in Brussels and Luxembourg; the [Cookbook scenario](/cookbook#the-scenario) uses the Brussels days.
+
+## Date of purchase
+
+From 1 February 2027, the day the platform receives your full payment in cleared funds (Commission Delegated Regulation C(2026) 8367, Art. 1(4)). It's the `as_of` to pass to `price_in_force` ([details](/concepts/price-in-force#pass-the-day-your-payment-clears)).
+
+## Declared figure
+
+The verified number of certificates in your annual CBAM declaration. Pass it to `surrender_due` as `declared=`. Until then the year's [import certificates](#import-certificates) stand in. They can be low: they leave out the mark-up that a declaration on default values includes.
+
+## Embedded emissions
+
+The greenhouse gases released in making imported goods, in tonnes of CO2 equivalent. One certificate covers one tonne.
+
+## EU ETS
+
+The EU Emissions Trading System: one allowance per tonne of CO2 equivalent emitted.
+
+## EUA
+
+An EU Allowance, auctioned and traded as futures.
+
+## ETS2
+
+A separate emissions trading system, whose allowances are also auctioned. Leave its auctions out: the certificate price uses EU ETS auctions only ([open point 8](/rulebook#open-points)).
+
+## Fixing
+
+A week's certificate price. `MissingFixing`: none is on sale that day, or your history is too short to tell ([reasons](/reference/errors#missingfixing)).
+
+[`fixing`](/reference/fixing) reports how a value was found in `status`:
+
+- `computed`: the week's own auctions, volume-weighted.
+- `carried`: an earlier week's price, for a week with no auctions.
+- `reconstructed`: carried from 2026 auctions, before weekly pricing began.
+- `partial`: a week still running, from its auctions so far. Ask for it with `partial=True`.
+- `published`: the Commission's release, passed as `published=`. It wins from its release date.
+
+## Fixing basis
+
+The difference between what a hedge settles at and the fixing it hedges. The fixing is an average of auction [clearing prices](#clearing-price) (Reg. Art. 21(1)). A futures hedge settles at the futures price, not at that average, so the two can differ. quantcbam computes only the fixing. The Cookbook's hedges assume zero basis and say so.
+
+## Import certificates
+
+The certificates one import counts for under the 50% rule: `certificates` of an [`Import`](/reference/types#import), in whole certificates. This is quantcbam's name; the regulation says "embedded emissions" (Reg. Art. 22(2)). Earlier versions called it the holding base (`holding_base`). It comes from one of two bases, each adjusted for free allocation:
+
+- default values, without the mark-up;
+- the certificates surrendered for last year, if the goods match last year's declaration by CN code and country of origin.
+
+quantcbam can't check which basis you may use.
+
+## Lot
+
+Certificates bought together on one day. A lot is surrendered, sold back or cancelled ([`holding_split`](/reference/holding-split)).
+
+## Look-ahead
+
+Using what you didn't know on the decision day. quantcbam ignores later auctions. Pass only imports known that day ([No look-ahead](/cookbook/lag-strategy#no-look-ahead)).
+
+## Notional
+
+The quantity a hedge covers. For a price lock, the certificates the client must buy: each quarter-end minimum less what it already holds ([Size and unwind the hedge](/cookbook/price-lock)).
+
+## Price in force
+
+The weekly price a certificate costs on a day, from 2027. Without holidays, it's last week's average Tuesday to Sunday, the week before last's on Monday ([details](/concepts/price-in-force)). Certificates for 2026 emissions use the 2026 quarterly price instead.
+
+## Quarter-end check
+
+From 2027, once the threshold applies, you must hold certificates for at least 50% of the year's import certificates at each quarter end ([The 50% rule](/concepts/fifty-percent-rule)).
+
+## Sell-back
+
+The Member State buys back excess certificates at the price you paid, on request by 31 October, after surrender (Reg. Art. 23). The regulation calls it repurchase. quantcbam's cap: [`repurchase_cap`](/reference/repurchase-cap).
+
+## Source week
+
+The auction week a price comes from: `source_week` and `source_week_start` of a [`CertificatePrice`](/reference/types#certificateprice). It is the price's own week when `computed`, and an earlier week when `carried`. Its auction dates are when a hedge of that purchase comes off.
+
+## Surrender
+
+Handing certificates back for a year's declared, verified emissions, by 30 September of the next year (Reg. Art. 22(1)). The number: [`surrender_due`](/reference/surrender-due).
+
+## Threshold
+
+50,000 kg of goods imported in a calendar year (Reg. Art. 2a(1)). At or below it, nothing is due for that year. Electricity and hydrogen have no threshold ([The 50,000 kg threshold](/concepts/fifty-percent-rule#the-50000-kg-threshold)).
+
+## The lag
+
+The certificate price always comes from an earlier week's auctions (Reg. Art. 21(2)). So it lags the market.
+
+**Previous:** [The last week of the quarter](/concepts/last-week) · **Next:** [Validation](/validation)

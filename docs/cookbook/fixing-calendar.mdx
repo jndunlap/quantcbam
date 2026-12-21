@@ -1,0 +1,178 @@
+---
+title: "The 2027 fixing calendar"
+description: "List, for each week of 2027, when its price is published, the days it is on sale and when the next one takes over, with the Commission's real holidays."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+For a desk that settles against the weekly price: the day each fixing is published, the days a client can pay it, and the day it stops. Holidays move all three.
+
+<Info>
+**Scenario:** the Commission's 2027 holidays for staff in Brussels, from [Commission Decision C/2025/4102](http://data.europa.eu/eli/C/2025/4102/oj) ([Overview](/cookbook#the-scenario)).
+</Info>
+
+## You need
+
+- Save [`scenario.py` or `scenario.hpp`](/cookbook#the-scenario) beside your program. Only its `holidays` are used.
+- No auction data. The dates don't depend on prices, so one placeholder auction each week is enough.
+
+## Steps
+
+### 1. List each week's dates
+
+Start on 1 February 2027, when sales open, and step from each price to the next with `next_change`.
+
+<CodeGroup>
+```python Python wrap
+import datetime as dt
+import quant_cbam as qc
+from scenario import holidays
+
+# A placeholder auction each Tuesday from 5 January to 14 December. Prices don't move the dates.
+auctions = [qc.Auction(dt.date(2027, 1, 5) + dt.timedelta(weeks=n), "80.00", 1000) for n in range(50)]
+day = dt.date(2027, 2, 1)
+print("Week Published On-sale Until Next")
+while day.year == 2027:
+    price = qc.price(auctions, day, holidays=holidays, typed=True)
+    print(price.week, price.published_on, price.on_sale_from, price.on_sale_until, price.next_change)
+    day = price.next_change
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+#include "scenario.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    // A placeholder auction each Tuesday from 5 January to 14 December. Prices don't move the dates.
+    std::vector<qc::Auction> auctions;
+    for (int n = 0; n < 50; ++n)
+        auctions.push_back({qc::Date::from_days(qc::Date{2027, 1, 5}.days() + 7 * n), qc::Eur::parse("80.00"), 1000});
+    qc::Date day{2027, 2, 1};
+    std::cout << "Week Published On-sale Until Next\n";
+    while (day < qc::Date{2028, 1, 1}) {
+        auto price = qc::price_in_force(auctions, day, scenario::calendar);
+        std::cout << price.week << " " << price.published_on << " " << *price.on_sale_from << " "
+                  << *price.on_sale_until << " " << price.next_change << "\n";
+        day = price.next_change;
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Week Published On-sale Until Next
+2027-W03 2027-01-25 2027-02-01 2027-02-01 2027-02-02
+2027-W04 2027-02-01 2027-02-02 2027-02-08 2027-02-09
+2027-W05 2027-02-08 2027-02-09 2027-02-15 2027-02-16
+2027-W06 2027-02-15 2027-02-16 2027-02-22 2027-02-23
+2027-W07 2027-02-22 2027-02-23 2027-03-01 2027-03-02
+2027-W08 2027-03-01 2027-03-02 2027-03-08 2027-03-09
+2027-W09 2027-03-08 2027-03-09 2027-03-15 2027-03-16
+2027-W10 2027-03-15 2027-03-16 2027-03-22 2027-03-23
+2027-W11 2027-03-22 2027-03-23 2027-03-30 2027-03-31
+2027-W12 2027-03-30 2027-03-31 2027-04-05 2027-04-06
+2027-W13 2027-04-05 2027-04-06 2027-04-12 2027-04-13
+2027-W14 2027-04-12 2027-04-13 2027-04-19 2027-04-20
+2027-W15 2027-04-19 2027-04-20 2027-04-26 2027-04-27
+2027-W16 2027-04-26 2027-04-27 2027-05-03 2027-05-04
+2027-W17 2027-05-03 2027-05-04 2027-05-10 2027-05-11
+2027-W18 2027-05-10 2027-05-11 2027-05-18 2027-05-19
+2027-W19 2027-05-18 2027-05-19 2027-05-24 2027-05-25
+2027-W20 2027-05-24 2027-05-25 2027-05-31 2027-06-01
+2027-W21 2027-05-31 2027-06-01 2027-06-07 2027-06-08
+2027-W22 2027-06-07 2027-06-08 2027-06-14 2027-06-15
+2027-W23 2027-06-14 2027-06-15 2027-06-21 2027-06-22
+2027-W24 2027-06-21 2027-06-22 2027-06-28 2027-06-29
+2027-W25 2027-06-28 2027-06-29 2027-07-05 2027-07-06
+2027-W26 2027-07-05 2027-07-06 2027-07-12 2027-07-13
+2027-W27 2027-07-12 2027-07-13 2027-07-19 2027-07-20
+2027-W28 2027-07-19 2027-07-20 2027-07-26 2027-07-27
+2027-W29 2027-07-26 2027-07-27 2027-08-02 2027-08-03
+2027-W30 2027-08-02 2027-08-03 2027-08-09 2027-08-10
+2027-W31 2027-08-09 2027-08-10 2027-08-16 2027-08-17
+2027-W32 2027-08-16 2027-08-17 2027-08-23 2027-08-24
+2027-W33 2027-08-23 2027-08-24 2027-08-30 2027-08-31
+2027-W34 2027-08-30 2027-08-31 2027-09-06 2027-09-07
+2027-W35 2027-09-06 2027-09-07 2027-09-13 2027-09-14
+2027-W36 2027-09-13 2027-09-14 2027-09-20 2027-09-21
+2027-W37 2027-09-20 2027-09-21 2027-09-27 2027-09-28
+2027-W38 2027-09-27 2027-09-28 2027-10-04 2027-10-05
+2027-W39 2027-10-04 2027-10-05 2027-10-11 2027-10-12
+2027-W40 2027-10-11 2027-10-12 2027-10-18 2027-10-19
+2027-W41 2027-10-18 2027-10-19 2027-10-25 2027-10-26
+2027-W42 2027-10-25 2027-10-26 2027-11-03 2027-11-04
+2027-W43 2027-11-03 2027-11-04 2027-11-08 2027-11-09
+2027-W44 2027-11-08 2027-11-09 2027-11-15 2027-11-16
+2027-W45 2027-11-15 2027-11-16 2027-11-22 2027-11-23
+2027-W46 2027-11-22 2027-11-23 2027-11-29 2027-11-30
+2027-W47 2027-11-29 2027-11-30 2027-12-06 2027-12-07
+2027-W48 2027-12-06 2027-12-07 2027-12-13 2027-12-14
+2027-W49 2027-12-13 2027-12-14 2027-12-20 2027-12-21
+2027-W50 2027-12-20 2027-12-21 2028-01-02 2028-01-04
+```
+
+### 2. Check a payment before you send it
+
+A payment must clear in the same sale window as the day the order is placed; otherwise the platform returns it ([date of purchase](/rulebook#date-of-purchase)). `order_valid` checks a pair of days. It needs no prices.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import holidays
+
+pairs = [("2027-03-16", "2027-03-23"), ("2027-03-23", "2027-03-30"),
+         ("2027-12-17", "2027-12-21"), ("2027-12-21", "2028-01-02"), ("2027-12-21", "2028-01-04")]
+for placed, cleared in pairs:
+    print(placed, cleared, qc.order_valid(placed, cleared, holidays=holidays))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+#include "scenario.hpp"
+
+#include <iostream>
+#include <utility>
+
+namespace qc = quant_cbam;
+
+int main() {
+    const std::pair<qc::Date, qc::Date> pairs[] = {
+        {{2027, 3, 16}, {2027, 3, 23}}, {{2027, 3, 23}, {2027, 3, 30}}, {{2027, 12, 17}, {2027, 12, 21}},
+        {{2027, 12, 21}, {2028, 1, 2}}, {{2027, 12, 21}, {2028, 1, 4}}};
+    for (const auto &[placed, cleared] : pairs) {
+        bool valid = qc::order_valid(placed, cleared, scenario::holidays);
+        std::cout << placed << " " << cleared << " " << (valid ? "True" : "False") << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-03-16 2027-03-23 False
+2027-03-23 2027-03-30 True
+2027-12-17 2027-12-21 False
+2027-12-21 2028-01-02 True
+2027-12-21 2028-01-04 False
+```
+
+## What it means
+
+- **Most prices are published on a Monday and on sale Tuesday to the next Monday.** The next price takes over that Tuesday.
+- **A Monday holiday moves both ends by a day.** Easter Monday (29 March) holds week 11 on sale to Tuesday 30 March, and week 12 is published that day. Whit Monday (17 May) does the same for weeks 18 and 19.
+- **1 and 2 November move them by two days.** Week 42 stays on sale to Wednesday 3 November; week 43 is published that day.
+- **The year-end closure stretches week 50 to Sunday 2 January 2028.** The week of 27 December has no working day, so weeks 51 and 52 get no price of their own. Monday 3 January has no price on sale ([open point 6](/rulebook#open-points)); the next price, published that day, is on sale from Tuesday 4 January.
+- **Holidays on other weekdays don't move the dates.** Good Friday, Ascension, 21 July and 23 to 24 December close the Commission but don't fall on a publication Monday.
+- **Week 3 is on sale only on 1 February,** the day sales open (Reg. Art. 20(1)).
+
+## Variations
+
+- **Another year:** pass that year's list. The 2028 list is [Commission Decision C/2026/3802](http://data.europa.eu/eli/C/2026/3802/oj).
+- **Prices too:** pass real auctions to get each week's value and status as well ([Price a purchase](/cookbook/price-on-a-day)).
+- **A transfer that takes days:** check each placement and clearing day with `order_valid`, or set `fill_lag` in [last_week_of_quarter](/reference/last-week-of-quarter), which holds each order back to its first valid day.
+
+**Next:** [Many clients](/cookbook/many-clients)

@@ -1,0 +1,248 @@
+---
+title: "Types"
+description: "The input rows for auctions and imports, and the results for a price, a surrender and the split of a purchase."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+The tables show the types Python stores. Python objects are read-only. `Auction`, `Import` and `Obligation` raise [InvalidInput](/reference/errors#invalidinput) for invalid fields.
+
+## Python and C++ types
+
+| Python type | C++ equivalent | Notes |
+| --- | --- | --- |
+| [`Auction`](#auction) | `qc::Auction` | One auction, including its date, price and volume |
+| [`Published`](#published) | `qc::Published` | One official release with its actual publication date |
+| [`Fixing`](#fixing) | `qc::Fixing` | The observed price of a period |
+| [`CertificatePrice`](#certificateprice) | `qc::CertificatePrice` | The price on a given day and the auction week behind it |
+| [`Import`](#import) | `qc::Import` | One import, including its mass and import certificates |
+| [`Obligation`](#obligation) | `qc::Obligation` | One importer's booked and expected imports |
+| [`SurrenderDue`](#surrenderdue) | `qc::SurrenderDue` | Annual surrender amount and deadline |
+| [`HoldingSplit`](#holdingsplit) | `qc::HoldingSplit` | How many certificates to surrender, sell back or use later |
+| [`Refused`](#refused) | `qc::Row<T>` | A refused row of a batch call, in place of its result |
+| [`DateLike`](#datelike) | [`qc::Date`](#dates-and-calendars) | A calendar day |
+| `Decimal` | [`qc::Eur`](/reference/cpp-conventions#money-in-euros) | Exact EUR in whole cents |
+
+C++ uses the same field names unless a dash marks a Python-only field or property. C++ stores counts as `std::int64_t`, text as `std::string` and dates as `qc::Date`. In a value-initialized row (`{}`), counts start at zero, flags at `false`, strings empty and dates at `{0, 0, 0}`. Supply valid dates before calculating. The exceptions to these defaults appear below.
+
+In Python signatures, `SupportsIndex` accepts integers including NumPy integers. The library rejects booleans for counts. Python result constructors require every stored field. Read-only properties take no arguments.
+
+## Auction
+
+```text Signature wrap
+Auction(
+    date: DateLike, clearing_price: Decimal | str | None,
+    volume: SupportsIndex, auction: str = "EU", *, cancelled: bool = False
+)
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `date` | `datetime.date` | Auction [date](#datelike) |
+| `clearing_price` | `Decimal` or `None` | EUR per allowance in whole cents, above zero and below 1 trillion. Pass `Decimal` or text (`"80.00"`). Use `None` if pending or cancelled. |
+| `volume` | `int` | At least one allowance, even if cancelled |
+| `auction` | `str` | 1–7 UTF-8 bytes without NUL. Use unique same-day labels like `"EU"` and `"DE"`. |
+| `cancelled` | `bool` | `True` for cancelled auctions |
+
+In C++, `qc::Auction::clearing_price` is a `std::optional<qc::Eur>` that starts empty. The label defaults to `"EU"`. Set a positive volume even for cancelled auctions. [AuctionHistory](/reference/cpp-conventions#reuse-rows) checks dates, labels and prices during conversion. The calculation checks volumes.
+
+Mappings require the first three fields. Blank cells use these defaults.
+
+- **`None`** for price.
+- **`"EU"`** for label.
+- **`False`** for cancellation. Use `true/false`, `yes/no` or `"1"`/`"0"` in any case.
+
+<Warning>
+  Read CSV prices as text. `80.0` raises [InvalidInput](/reference/errors#invalidinput).
+</Warning>
+
+## Published
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+Pass `Published(period, price, published_on)` to [fixing](/reference/fixing). In C++ use `qc::Published{period, price, published_on}`.
+
+| Field | Python | C++ | Meaning |
+| --- | --- | --- | --- |
+| `period` | `str` | `std::string` | A 2026 quarter such as `2026Q1` or an ISO week ending in 2027 or later |
+| `price` | `Decimal` | `qc::Eur` | Positive EUR in whole cents. Python also accepts decimal text on input. |
+| `published_on` | `datetime.date` | `qc::Date` | Actual release date after the period ends. Python accepts [DateLike](#datelike). |
+
+## Fixing
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+Returned by [fixing](/reference/fixing). Optional values are `None` in Python or `std::nullopt` in C++ when absent.
+
+| Field | Python | C++ | Meaning |
+| --- | --- | --- | --- |
+| `period` | `str` | `std::string` | Resolved period label |
+| `value` / `value_micros` | `Decimal` | `std::int64_t` | EUR in Python, millionths of a euro in C++. Averages can include fractions of a cent. |
+| `status` | `str` | `qc::FixingStatus` | `computed`, `published`, `partial`, `carried` or `reconstructed` from pre-weekly auctions |
+| `complete` | `bool` | `bool` | False for a partial observation. A complete observation can still await publication. |
+| `carried_from` | Optional `str` | `std::optional<std::string>` | Source week of a carry |
+| `computed_cents` | Optional `int` | `std::optional<std::int64_t>` | Price calculated from auctions |
+| `published_cents` | Optional `int` | `std::optional<std::int64_t>` | Release used for this fixing or its source week |
+| `difference_cents` | Optional `int` property | `std::optional<std::int64_t>` method | Published minus computed cents when both exist. Call `difference_cents()` in C++. |
+
+The last three fields apply to a single CBAM fixing. They are empty for a mean of fixings or a direct auction average.
+
+## CertificatePrice
+
+Returned by [`qc.price(..., typed=True)` or `qc::price_in_force`](/reference/price-in-force). In C++, `value` starts at zero euros and `status` at [`qc::PriceStatus::computed`](/reference/cpp-conventions#price-status).
+
+```text Signature wrap
+CertificatePrice(
+    value: Decimal, status: str, week: str, week_start: datetime.date,
+    source_week: str, source_week_start: datetime.date,
+    published_on: datetime.date, on_sale_from: datetime.date | None,
+    on_sale_until: datetime.date | None, next_change: datetime.date, mode: str = "live"
+)
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `value` | `Decimal` | EUR per certificate before fees, rounded to the nearest cent |
+| `status` | `str` | How the price was set. One of [`computed`, `carried` or `reconstructed`](/concepts/price-in-force#carried-and-reconstructed), represented by `qc::PriceStatus` in C++. |
+| `week` | `str` | ISO pricing week like `"2027-W14"` |
+| `week_start` | `datetime.date` | Start of the pricing period. The first begins on 1 January 2027, within ISO week `2026-W53`. |
+| `source_week` | `str` | ISO week the auctions took place |
+| `source_week_start` | `datetime.date` | Auction period start |
+| `published_on` | `datetime.date` | Scheduled Commission publication for `week` |
+| `on_sale_from` | `datetime.date \| None` | First payable day |
+| `on_sale_until` | `datetime.date \| None` | Last payable day, inclusive |
+| `mode` | `str` | `"live"` by default or `"as_if"` for historical weekly replay. C++ returns a `std::string_view`. |
+| `next_change` | `datetime.date` | First day of the next applicable weekly quote, even when its amount carries |
+
+Both sale dates are absent for a price that expires before sales open on 1 February 2027. In C++ these fields are `std::optional<qc::Date>`.
+
+`rule` (`"Article 21(1)"`) and `rule_url`, its EUR-Lex link, name the article that sets the price in force. They belong to the class, not to each value, so [serialize](/reference/batches#serialize) leaves them out. In C++ they are `static constexpr std::string_view` members. `SurrenderDue` (Article 22(1)) and `HoldingSplit` (Article 24(1)) have them too. A refusal cites the same article in its [error detail](/reference/errors#error-details).
+
+## Import
+
+```text Signature wrap
+Import(
+    date: DateLike, mass_kg: SupportsIndex, certificates: SupportsIndex,
+    *, known_on: DateLike | None = None
+)
+```
+
+Pass the first three fields for every import. Group rows by importer and pass one importer's rows per call.
+
+| Field | Type | C++ field | Meaning |
+| --- | --- | --- | --- |
+| `date` | `datetime.date` | `date` | Import [date](#datelike) |
+| `mass_kg` | `int` | `mass_kg` | Net mass in kilograms, zero or more |
+| `certificates` | `int` | `certificates` | [Import certificates](/glossary#import-certificates) after free allocation, in whole certificates, zero or more |
+| `known_on` | `datetime.date` or `None` | — | When you learned of the import. [Snapshots](/reference/batches#holding) assume the import date for actual imports if omitted. Forecasts require an earlier date. |
+
+Exclude electricity and hydrogen. When the [50% rule](/concepts/fifty-percent-rule) applies, [`qc.holding` or `qc::required_holding`](/reference/required-holding) halves the importer's total import certificates and rounds up.
+
+## Obligation
+
+```text Signature wrap
+Obligation(imports: Iterable[Import | Mapping[str, Any]] = ())
+```
+
+Create one `Obligation` per importer. Rebuild it when plans change.
+
+| Field | Type | C++ field | Meaning |
+| --- | --- | --- | --- |
+| `imports` | `tuple[Import, ...]` | — | Checked rows from [Import](#import) objects or mappings. Defaults to an empty tuple. |
+
+In C++, [`qc::Obligation`](/reference/cpp-conventions#reuse-rows) checks dates and converts rows on insertion. The calculation checks import quantities.
+
+## SurrenderDue
+
+Returned by [`qc::surrender_due`](/reference/surrender-due) and [surrender](/reference/batches#surrender).
+
+```text Signature wrap
+SurrenderDue(certificates: int, deadline: datetime.date, liable: bool, declared: bool)
+```
+
+| Field | Type | C++ field | Meaning |
+| --- | --- | --- | --- |
+| `certificates` | `int` | `certificates` | Whole certificates due, zero if exempt |
+| `deadline` | `datetime.date` | `deadline` | 30 September after the import year, even on a weekend |
+| `liable` | `bool` | `liable` | The year's mass exceeds 50,000 kg |
+| `declared` | `bool` | `declared` | `True` if liable and the calculation used the declared amount |
+| `quantity` | `int` | — | Read-only alias for `certificates` |
+| `estimated` | `bool` | — | Read-only property. `True` if liable and the calculation used the import certificates. |
+
+## HoldingSplit
+
+Returned by [`qc::holding_split`](/reference/holding-split) and [split](/reference/batches#split). The first three counts add up to the number bought.
+
+```text Signature wrap
+HoldingSplit(
+    surrendered: int, refundable: int, at_risk: int,
+    surrender_by: datetime.date, sell_back_by: datetime.date,
+    at_risk_until: datetime.date, cancelled_on: datetime.date
+)
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `surrendered` | `int` | Certificates applied to the import year's obligation |
+| `refundable` | `int` | Excess certificates within the purchase year's sell-back cap |
+| `at_risk` | `int` | Certificates left after surrender and sell-back |
+| `surrender_by` | `datetime.date` | 30 September after the import year |
+| `sell_back_by` | `datetime.date` | 31 October after the import year |
+| `at_risk_until` | `datetime.date` | 30 September two years after purchase, the last surrender deadline before cancellation |
+| `cancelled_on` | `datetime.date` | 1 November two years after the purchase year, when unused certificates expire |
+
+## Refused
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+Returned in place of a row's result by a batch call given a column, such as [price](/reference/batches#price) over several dates, when the engine refuses that row. The other rows keep their results. With `strict=True` the call raises instead. See [Refused rows](/reference/batches#refused-rows).
+
+```text Signature wrap
+Refused(error: QuantCbamError)
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `error` | `QuantCbamError` | The exception `strict=True` raises for this row, such as [MissingFixing](/reference/errors#missingfixing) |
+| `kind` | `str` | Read-only. The exception class's name, such as `"MissingFixing"` |
+| `reason` | `str` | Read-only. `detail["reason"]` if the error has one, otherwise `kind` |
+| `message` | `str` | Read-only. The error's message |
+| `detail` | `dict` | Read-only. The error's detail, with `batch_index` giving the row's position from zero |
+
+In C++, `qc::batch_rows` and the `Prepared` `*_rows` calls return a `qc::Row<T>` for each row. `ok()` is false for a refused row. `error()` returns the error, and `value()` throws it with its class. See [Many questions in one call](/reference/cpp-conventions#many-questions-in-one-call).
+
+## DateLike
+
+`DateLike = Union[datetime.date, str]`. Python accepts dates from 1 January 1000 through 31 December 9999. Missing or invalid dates raise [InvalidInput](/reference/errors#invalidinput).
+
+| Input type | How Python reads it |
+| --- | --- |
+| `datetime.date` | Uses the day as given |
+| `str` | Parses an ISO date such as `"2027-04-14"` |
+| `datetime.datetime` or pandas `Timestamp` without a timezone | Keeps the date and discards the time |
+| NumPy `datetime64` | Converts to days |
+
+A `datetime` or `Timestamp` with a timezone, or a pandas, Polars or Arrow column with one, raises [InvalidInput](/reference/errors#invalidinput). Its day depends on where it is read: 23:30 on 31 March in New York is already 1 April in Brussels, in the next quarter. Convert it to the local date in Brussels first, for example `value.astimezone(zoneinfo.ZoneInfo("Europe/Brussels")).date()`, or `series.dt.tz_convert("Europe/Brussels").dt.date` in pandas.
+
+## Dates and calendars
+
+Build a `qc::Date` with `qc::Date{2027, 4, 14}` or `qc::Date::parse("2027-04-14")`. [Parsing](/reference/cpp-conventions#dates-and-calendars) raises [InvalidInput](/reference/errors#invalidinput) for an invalid date. Brace construction leaves validation to the caller or calculation.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `year` | `int` | Calendar year from 1000 to 9999 |
+| `month` | `int` | January is 1 and December is 12 |
+| `day` | `int` | Day of the month, starting at 1 |
+
+Use `qc::Calendar` to pass [Commission holidays and auction-free weeks](/reference/cpp-conventions#dates-and-calendars).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `holidays` | `std::vector<qc::Date>` | Commission holidays. Defaults to an empty list. |
+| `no_auction_weeks` | `std::optional<std::vector<qc::Date>>` | One date per week without scheduled auctions. `std::nullopt` selects the weeks containing 25 December and 1 January. A list, even an empty one, replaces those defaults. |
+
+## Table rows
+
+Pass [`csv.DictReader`](/cookbook/load-your-data), a pandas or Polars DataFrame, a PyArrow Table or `df.to_dict("records")`. Use Python or NumPy integers up to `2**63 - 1`. No booleans. Mappings also accept whole numbers as text (`"1000"`) or floats (`1000.0`). If you include a `known_on` column, give every row a date.
+
+For repeated calls in C++, [`qc::AuctionHistory` and `qc::Obligation`](/reference/cpp-conventions#reuse-rows) store converted rows for reuse.

@@ -1,0 +1,88 @@
+---
+title: "C++ quickstart"
+sidebarTitle: "C++ quickstart"
+description: "Build and link quantcbam in C++, then make your first call."
+---
+
+Build the C++ interface, link it, and make a first call. The answers and errors are the same as in the [Python quickstart](/quickstart).
+
+## Install
+
+The C++ API is header-only C++17, over the Rust library `libeuets_c`. You need a C++17 compiler and CMake 3.16 or later. Rust is needed only to build from source.
+
+### Prebuilt, without Rust
+
+Build the package once from a checkout with `scripts/package-cpp.sh`, which needs Rust, and hand the archive `dist/quant_cbam-VERSION-OS-ARCH` to anyone who doesn't have it. Unpack it anywhere, then in `CMakeLists.txt`:
+
+```cmake
+find_package(quant_cbam 0.1 REQUIRED)
+target_link_libraries(app PRIVATE quant_cbam::quant_cbam)
+```
+
+Configure with `-DCMAKE_PREFIX_PATH=/path/to/quant_cbam-VERSION-OS-ARCH`. The library is linked statically, so there is nothing to ship with your program.
+
+### From source
+
+With CMake, add the directory and link the target. It runs cargo to build the library.
+
+```cmake
+add_subdirectory(path/to/quantcbam/cpp)
+target_link_libraries(app PRIVATE quant_cbam::quant_cbam)
+```
+
+Without CMake, build the library once from `engine/`, then compile against the static archive:
+
+```sh
+cargo build --release --locked -p euets-c
+c++ -std=c++17 -Ipath/to/quantcbam/cpp/include app.cpp \
+    path/to/quantcbam/engine/target/release/libeuets_c.a -o app
+```
+
+On Linux, add `-lpthread -ldl -lm`. Windows libraries, shared linking and compilers: [C++ build and link](/reference/cpp-build).
+
+## Schedule and fixing for one client
+
+A client's notional for the 30 June check, and the fixing for a purchase on 14 April 2027, as in the [Python quickstart](/quickstart#schedule-and-fixing-for-one-client).
+
+<CodeGroup>
+```cpp C++
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> imports = {
+        {qc::Date{2027, 2, 1}, 60000, 101},  // date, net mass in kg, certificates
+        {qc::Date{2027, 5, 1}, 10000, 20},   // planned
+    };
+    std::cout << "Hold on 30 June: " << qc::required_holding(imports, qc::Date{2027, 6, 30}) << "\n";
+
+    std::vector<qc::Auction> auctions = {
+        {qc::Date{2027, 4, 6}, qc::Eur::parse("80.00"), 1000},  // date, price, volume
+        {qc::Date{2027, 4, 8}, qc::Eur::parse("84.00"), 3000},
+    };
+    auto price = qc::price_in_force(auctions, qc::Date{2027, 4, 14});
+    std::cout << "Fixing on 14 April: " << price.value << " " << price.status << " " << price.source_week << "\n";
+}
+```
+</CodeGroup>
+
+```text Output
+Hold on 30 June: 61
+Fixing on 14 April: 83.00 computed 2027-W14
+```
+
+The fixing is the previous week's auction average, weighted by volume; the auctions dated in `source_week` (from `source_week_start`) are the hedge's unwind dates. Prices are `qc::Eur`, exact whole cents, made from text. Pass the day the payment clears, not the day you decide ([details](/concepts/price-in-force#pass-the-day-your-payment-clears)).
+
+## Errors
+
+Errors are exceptions, all deriving from `qc::Error`, a `std::runtime_error`. `qc::InvalidInput` and `qc::MissingAuction` mean fix your input. For `qc::MissingFixing`, `reason()` says whether to wait or fetch more auctions. `qc::EngineError` is a problem with the library itself, such as a version mismatch ([C++ conventions](/reference/cpp-conventions#errors)).
+
+## Next
+
+- **The other functions:** [`last_week_of_quarter`](/reference/last-week-of-quarter), [`surrender_due`](/reference/surrender-due), [`repurchase_cap`](/reference/repurchase-cap), [`holding_split`](/reference/holding-split), [`split_lots`](/reference/split-lots) and [`fixing`](/reference/fixing). Each Reference page has a C++ tab.
+- **Many questions:** convert rows once into a `qc::Obligation` or `qc::AuctionHistory` and reuse it. For many queries in one call, use `qc::batch` ([C++ conventions](/reference/cpp-conventions#many-questions-in-one-call)).
+- **Reading a CSV:** [C++ conventions](/reference/cpp-conventions#reading-a-csv).

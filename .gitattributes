@@ -1,0 +1,6 @@
+# GitHub's language bar (linguist): count only the code people write.
+# Generated or test output is not source.
+engine/results/** linguist-generated=true
+engine/sweeps/** linguist-generated=true
+# TLC model-checker configurations belong with the TLA+ specs.
+engine/tla/*.cfg linguist-language=TLA

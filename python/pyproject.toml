@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=70.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quant_cbam"
+version = "0.1.0"
+description = "CBAM certificate prices, quarterly holdings, annual surrender, repurchase and cancellation dates"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT OR Apache-2.0" }
+dependencies = []
+keywords = ["CBAM", "carbon border adjustment", "EU ETS", "emissions", "compliance", "TLA+"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Office/Business :: Financial",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/jndunlap/quantcbam"
+Documentation = "https://github.com/jndunlap/quantcbam/tree/main/docs"
+Changelog = "https://github.com/jndunlap/quantcbam/blob/main/CHANGELOG.md"
+Issues = "https://github.com/jndunlap/quantcbam/issues"
+
+[tool.setuptools]
+packages = ["quant_cbam"]
+
+# The built engine: setup.py builds it with cargo during the install (or scripts/build-python.sh did).
+[tool.setuptools.package-data]
+quant_cbam = ["libeuets_c.dylib", "libeuets_c.so", "euets_c.dll", "py.typed"]
+
+# ctypes needs one native wheel per platform, independent of CPython's ABI.
+[tool.cibuildwheel]
+build = "cp312-manylinux_x86_64 cp312-macosx_arm64 cp312-macosx_x86_64 cp312-win_amd64"
+test-command = """python -c "import quant_cbam as q; assert q.surrender([], 2027).certificates == 0" """
+
+[tool.cibuildwheel.linux]
+before-all = "curl --proto '=https' --tlsv1.2 -fsS https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.82.0"
+environment = { PATH = "$HOME/.cargo/bin:$PATH" }

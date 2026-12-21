@@ -1,0 +1,162 @@
+---
+title: "repurchase_cap"
+description: "Find how many certificates from a purchase year you can still sell back under the annual cap."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+How many certificates bought in a year you can still sell back under that year's cap.
+
+Python uses [`qc.repurchase`](/reference/batches#repurchase). Use `purchased` for the quantity bought. The older Python name `repurchase_cap` raises `DeprecationWarning`. C++ keeps `qc::repurchase_cap`.
+
+<CodeGroup>
+```python Python wrap
+def repurchase(
+    imports: Obligation | Iterable[Import | Mapping[str, Any]],
+    purchase_year: SupportsIndex,
+    *,
+    purchased: SupportsIndex,
+    repurchased: SupportsIndex = 0,
+    as_of: DateLike,
+) -> int: ...
+```
+
+```cpp C++ wrap
+namespace quant_cbam {
+std::int64_t repurchase_cap(View<Import> imports, int year, std::int64_t bought,
+                            std::int64_t repurchased, Date as_of);
+std::int64_t repurchase_cap(const Obligation &obligation, int year, std::int64_t bought,
+                            std::int64_t repurchased, Date as_of);
+}
+```
+</CodeGroup>
+
+## Parameters
+
+| Name | Python type | C++ type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `imports` (C++ `obligation`) | [Obligation](/reference/types#obligation), or an iterable of [Import](/reference/types#import) or mappings | `View<Import>` or `const Obligation &` | required | Each import gives `date`, `mass_kg` (kg net mass) and `certificates` (whole certificates). One importer per call; leave out electricity and hydrogen. Include the purchase year's imports. |
+| `purchase_year` (C++ `year`) | `int` | `int` | required | The purchase year, 2027 through 9998. |
+| `purchased` (C++ `bought`) | `int` | `std::int64_t` | required | Certificates bought that year. |
+| `repurchased` | `int` | `std::int64_t` | `0`; none in C++ | Certificates of that year already sold back. At most `bought`. |
+| `as_of` | [DateLike](/reference/types#datelike): a `date`, `datetime`, `Timestamp`, NumPy `datetime64` or `"YYYY-MM-DD"` text | `Date` | required | The day to check the cap. |
+
+In C++ every argument is positional, in the order of the signature. Pass `0` for `repurchased` when none were sold back.
+
+Exclude certificates bought in 2027 for 2026 imports. You can ask to sell back the excess after surrender only in 2027 (Art. 23(1) and (2a)).
+
+## Returns
+
+An `int`: the remaining cap in whole certificates. Under quantcbam's reading of [Art. 23(2)](/rulebook#sell-back), the [year-end minimum](/reference/required-holding) is what you had to buy. Only purchase-year imports dated on or before `as_of` count, so later imports can't change an earlier cap.
+
+| When the year's imports first exceed 50,000 kg | Cap before prior sales |
+| --- | --- |
+| January through September | Half the import certificates through `as_of`, rounded up |
+| October through December | Zero because no holding check is due that year |
+| Never | Zero through 31 December, then all purchases made in anticipation of crossing |
+
+The function limits the cap to `bought`, subtracts `repurchased` and returns at least zero. **From 1 November two years after purchase, the cap is zero.** Any unused certificates from that year have [expired](/rulebook#cancellation).
+
+<Warning>
+`repurchase_cap` doesn't check whether you can still make a request on `as_of`. A request must be submitted by **31 October** of a year in which certificates were surrendered ([Art. 23(1)](/rulebook#sell-back)), after the previous year's surrender is complete. A cap on 15 November is how many could have been sold back, not a request you can still make. Check the deadline yourself.
+</Warning>
+
+<Note>
+`repurchase_cap` checks the cap on `as_of`. Check your excess balance separately. Under quantcbam's [cautious reading of Art. 23, open point 17](/rulebook#open-points), [holding_split](/reference/holding-split#buying-the-following-year) checks the cap on **31 October of the year after import**, even for a purchase that year. It excludes refunds that require a later window.
+</Note>
+
+## Example
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+imports = [qc.Import("2027-02-01", 60_000, 101)]
+for day in ("2028-10-15", "2029-10-31", "2029-11-01"):
+    cap = qc.repurchase(
+        imports, 2027, purchased=80, repurchased=10, as_of=day
+    )
+    print(day, cap)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> imports = {{qc::Date{2027, 2, 1}, 60'000, 101}};
+    for (qc::Date day : {qc::Date{2028, 10, 15}, qc::Date{2029, 10, 31}, qc::Date{2029, 11, 1}}) {
+        std::cout << day << " " << qc::repurchase_cap(imports, 2027, 80, 10, day) << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2028-10-15 41
+2029-10-31 41
+2029-11-01 0
+```
+
+Half of 101 rounds up to 51. Selling back 10 leaves 41 under the cap. The 41 shown on 31 October 2029 tells you how much cap remains. It doesn't establish eligibility to apply that day. The certificates expire the next day.
+
+## Edge cases
+
+The rows of the table above, checked:
+
+- **Crossing in October to December**: the cap is zero.
+- **Never crossing**: zero through 31 December, then everything bought.
+- **From 1 November two years after purchase**: zero.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+late = [qc.Import("2027-10-04", 60_000, 101)]
+under = [qc.Import("2027-02-01", 40_000, 80)]
+print(qc.repurchase(late, 2027, purchased=60, as_of="2028-10-15"))
+print(qc.repurchase(under, 2027, purchased=60, as_of="2027-12-31"))
+print(qc.repurchase(under, 2027, purchased=60, as_of="2028-01-01"))
+print(qc.repurchase(under, 2027, purchased=60, as_of="2029-11-01"))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> late = {{qc::Date{2027, 10, 4}, 60000, 101}};
+    std::vector<qc::Import> under = {{qc::Date{2027, 2, 1}, 40000, 80}};
+    std::cout << qc::repurchase_cap(late, 2027, 60, 0, qc::Date{2028, 10, 15}) << "\n";
+    std::cout << qc::repurchase_cap(under, 2027, 60, 0, qc::Date{2027, 12, 31}) << "\n";
+    std::cout << qc::repurchase_cap(under, 2027, 60, 0, qc::Date{2028, 1, 1}) << "\n";
+    std::cout << qc::repurchase_cap(under, 2027, 60, 0, qc::Date{2029, 11, 1}) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+0
+0
+60
+0
+```
+
+## Raises
+
+- **[InvalidInput](/reference/errors#invalidinput)**: `year` outside 2027–9998; `bought` or `repurchased` negative or not a whole number; `repurchased` more than `bought`; a date that isn't a real day; an invalid import row.
+- **[InputError](/reference/errors#inputerror)**: an input error from a newer native library that has no class of its own here (code 1 to 99).
+- **[EngineError](/reference/errors#engineerror)**: an internal fault, or in C++ a native library with the wrong ABI version. Report it.
+
+## See also
+
+- [Sell back the excess](/cookbook/selling-certificates-back): a worked case.
+- [Rulebook: sell-back](/rulebook#sell-back): the text and open points 13, 14 and 17.

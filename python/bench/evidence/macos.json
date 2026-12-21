@@ -1,0 +1,467 @@
+{
+  "cases": {
+    "threshold": [
+      10000,
+      10,
+      100
+    ],
+    "bursts": [
+      100000,
+      1000,
+      20
+    ],
+    "late": [
+      1000000,
+      100,
+      100
+    ],
+    "sorted": [
+      1000000,
+      100000,
+      1
+    ]
+  },
+  "os": "Darwin",
+  "arch": "arm64",
+  "logical_cpus": 12,
+  "python": "3.12.16",
+  "numpy": "2.5.5",
+  "polars": "2.2.0",
+  "threads": 4,
+  "qc_abi": 262156,
+  "qc_library_sha256": "6dca79a3a16af34af8ace356e7438b09c91f086e3a61b19462eec7b1e0ea77b7",
+  "samples": [
+    {
+      "case": "threshold",
+      "seed": 4132,
+      "input": "Polars",
+      "inputs_sha256": "808af21d7115775de82d776a63f720361dcddde702e0ac09dde8a773a9375147",
+      "order": [
+        "QC",
+        "NumPy",
+        "Polars"
+      ],
+      "answers": 36500,
+      "sha256": "c2efb10ff90f13be598115f6a152a9c5768388f5873faf9ca32a6a482d10193f",
+      "milliseconds": {
+        "QC": 3.051167,
+        "NumPy": 5.535042,
+        "Polars": 45.674459
+      }
+    },
+    {
+      "case": "threshold",
+      "seed": 4133,
+      "input": "Polars",
+      "inputs_sha256": "9cd7bf0175f4a35847369af143765f6da600bcd017be15a9634f5a0da95e8d3c",
+      "order": [
+        "QC",
+        "Polars",
+        "NumPy"
+      ],
+      "answers": 36500,
+      "sha256": "f0039a8ed544dd0ec0b48302492bfe4beac830af16cc346ffab7245cf82ad755",
+      "milliseconds": {
+        "QC": 3.267417,
+        "Polars": 45.97875,
+        "NumPy": 5.480417
+      }
+    },
+    {
+      "case": "threshold",
+      "seed": 4134,
+      "input": "Polars",
+      "inputs_sha256": "d2d3cf94efe1c2dbc1ee734e1fdbaaec5ca67013c034c670afa7a1b5c86e6747",
+      "order": [
+        "NumPy",
+        "QC",
+        "Polars"
+      ],
+      "answers": 36500,
+      "sha256": "c82d375ee25ccd732400708137c74ecda5cfdccd85f591a8497fc0d92257ac20",
+      "milliseconds": {
+        "NumPy": 5.988875,
+        "QC": 3.112458,
+        "Polars": 46.8345
+      }
+    },
+    {
+      "case": "threshold",
+      "seed": 4135,
+      "input": "Polars",
+      "inputs_sha256": "8979bc063ae886be73a9ab6b5addffa948de37404392bac5938c139cfb0f4b14",
+      "order": [
+        "NumPy",
+        "Polars",
+        "QC"
+      ],
+      "answers": 36500,
+      "sha256": "c2efb10ff90f13be598115f6a152a9c5768388f5873faf9ca32a6a482d10193f",
+      "milliseconds": {
+        "NumPy": 6.608958,
+        "Polars": 46.209333,
+        "QC": 3.34975
+      }
+    },
+    {
+      "case": "threshold",
+      "seed": 4136,
+      "input": "Polars",
+      "inputs_sha256": "305ec87e6712f441a3aacb04aec4884c9ea28347b3e5359137a7ec66a9e08ebe",
+      "order": [
+        "Polars",
+        "QC",
+        "NumPy"
+      ],
+      "answers": 36500,
+      "sha256": "bf478bbcc53ad3b9a913ebb0ec12b540a17f3098ae14aaaf39e24b7ce0979a11",
+      "milliseconds": {
+        "Polars": 44.634417,
+        "QC": 3.075708,
+        "NumPy": 5.412541
+      }
+    },
+    {
+      "case": "threshold",
+      "seed": 4137,
+      "input": "Polars",
+      "inputs_sha256": "5b620e75eeda0a284fb5d891d1829ce6da3c2e6c72e3e040a05fdc1183df0b47",
+      "order": [
+        "Polars",
+        "NumPy",
+        "QC"
+      ],
+      "answers": 36500,
+      "sha256": "dd72c30723847e3d7934537a1820ea271d399616f5614794cd947f2ac75dcdcb",
+      "milliseconds": {
+        "Polars": 45.82425,
+        "NumPy": 5.728459,
+        "QC": 3.11425
+      }
+    },
+    {
+      "case": "bursts",
+      "seed": 4132,
+      "input": "Polars",
+      "inputs_sha256": "6b35656576fd4fe436df52b42bb754c71c040c7f3dd4fd914874781426b342d9",
+      "order": [
+        "QC",
+        "NumPy",
+        "Polars"
+      ],
+      "answers": 7300,
+      "sha256": "3b223fdcb8b63d91f28e7d0f99e987e9b6f18bd3f8f7fd4b66506b7b74a15f33",
+      "milliseconds": {
+        "QC": 5.286,
+        "NumPy": 1.650208,
+        "Polars": 11.840542
+      }
+    },
+    {
+      "case": "bursts",
+      "seed": 4133,
+      "input": "Polars",
+      "inputs_sha256": "421fccfc329672e455ec30a5b6a55778a1275dbc68e4a79189f00ac0e53eda6c",
+      "order": [
+        "QC",
+        "Polars",
+        "NumPy"
+      ],
+      "answers": 7300,
+      "sha256": "33f8c603f12b11511e61c684e43e11f0535fc8f87cece0c6e249d6c2111c7bfe",
+      "milliseconds": {
+        "QC": 1.903125,
+        "Polars": 12.412542,
+        "NumPy": 1.705333
+      }
+    },
+    {
+      "case": "bursts",
+      "seed": 4134,
+      "input": "Polars",
+      "inputs_sha256": "332094d5c0cbf8e91c29b0c97e8d8f100ff0af9ee1bedd47b5943c01ddd866db",
+      "order": [
+        "NumPy",
+        "QC",
+        "Polars"
+      ],
+      "answers": 7300,
+      "sha256": "adae7c692a82f9a5644313baf049ba1a4a09e2fb0948cfcfcb3d912ac641d03a",
+      "milliseconds": {
+        "NumPy": 1.664583,
+        "QC": 1.740208,
+        "Polars": 11.957042
+      }
+    },
+    {
+      "case": "bursts",
+      "seed": 4135,
+      "input": "Polars",
+      "inputs_sha256": "78938e82a7473c98141af884fe89d6b7979c2949e47e481777aca82b1301b6a4",
+      "order": [
+        "NumPy",
+        "Polars",
+        "QC"
+      ],
+      "answers": 7300,
+      "sha256": "ad721a568d358a17a79c8b3c6f3c41b7bfffdfbea5919237bacb01fca0393cc2",
+      "milliseconds": {
+        "NumPy": 1.77525,
+        "Polars": 11.699709,
+        "QC": 1.7705
+      }
+    },
+    {
+      "case": "bursts",
+      "seed": 4136,
+      "input": "Polars",
+      "inputs_sha256": "0bc3916b70aadd01fc3138a64a47c3b1f70cc2bcbf74413ddb01f712b9dd2cc4",
+      "order": [
+        "Polars",
+        "QC",
+        "NumPy"
+      ],
+      "answers": 7300,
+      "sha256": "417731d96067df15eb2bcf78d5cfc87e78709c2dc425b03c3fa37a3ea55124d1",
+      "milliseconds": {
+        "Polars": 13.535667,
+        "QC": 2.489625,
+        "NumPy": 2.126708
+      }
+    },
+    {
+      "case": "bursts",
+      "seed": 4137,
+      "input": "Polars",
+      "inputs_sha256": "0cd37ff81faee661bcb05685abe58c4f75d4f2f34ffb78afc051ddd0eb2bc553",
+      "order": [
+        "Polars",
+        "NumPy",
+        "QC"
+      ],
+      "answers": 7300,
+      "sha256": "1470544ae06906b22cdaa0fdc088e1ec334aa813880b5bd58f45609e77e5c84f",
+      "milliseconds": {
+        "Polars": 12.577166,
+        "NumPy": 1.833292,
+        "QC": 2.027625
+      }
+    },
+    {
+      "case": "late",
+      "seed": 4132,
+      "input": "Polars",
+      "inputs_sha256": "148d4bd45cc6f7f54d54585eba58b574f3e3722cdea5280a2c912169c3fae4c0",
+      "order": [
+        "QC",
+        "NumPy",
+        "Polars"
+      ],
+      "answers": 36500,
+      "sha256": "b71fcfefa72b1ec4df59aca50caadcc277436a99082443a2d9e76b7fbe78cc88",
+      "milliseconds": {
+        "QC": 7.513,
+        "NumPy": 10.196417,
+        "Polars": 67.362125
+      }
+    },
+    {
+      "case": "late",
+      "seed": 4133,
+      "input": "Polars",
+      "inputs_sha256": "1e745a6b1d03df20a2245c5a8d35380e679082dd7483fca7e6e9e3c54b36ab38",
+      "order": [
+        "QC",
+        "Polars",
+        "NumPy"
+      ],
+      "answers": 36500,
+      "sha256": "01b28401ed1ce918bb8655d87396d779a637f7a715aefae61c7f56c821eac99c",
+      "milliseconds": {
+        "QC": 7.505125,
+        "Polars": 65.34225,
+        "NumPy": 9.618083
+      }
+    },
+    {
+      "case": "late",
+      "seed": 4134,
+      "input": "Polars",
+      "inputs_sha256": "1cc373248ce70214c46b0c89cc8c2e1cd356f6cc23f00e7e54de55da9b3811d0",
+      "order": [
+        "NumPy",
+        "QC",
+        "Polars"
+      ],
+      "answers": 36500,
+      "sha256": "010092c5e233e3eb23e5aed842453b460229b1bf568be5d59c4c0e4ecea99d84",
+      "milliseconds": {
+        "NumPy": 10.280916,
+        "QC": 7.874792,
+        "Polars": 65.927417
+      }
+    },
+    {
+      "case": "late",
+      "seed": 4135,
+      "input": "Polars",
+      "inputs_sha256": "979c63ba104f639aa424e5215f38362aeb7404147742570b8804b11d154f9ea9",
+      "order": [
+        "NumPy",
+        "Polars",
+        "QC"
+      ],
+      "answers": 36500,
+      "sha256": "4b2bcea201794c82a74b947ce9b7b7c90a9bd5bae1c0fac45a38163bdaefe500",
+      "milliseconds": {
+        "NumPy": 9.891209,
+        "Polars": 65.615625,
+        "QC": 7.887833
+      }
+    },
+    {
+      "case": "late",
+      "seed": 4136,
+      "input": "Polars",
+      "inputs_sha256": "6da7ad911a25b333e63f317531ca71e7a3b23053dd1f631ad1cad09b4c30fbc8",
+      "order": [
+        "Polars",
+        "QC",
+        "NumPy"
+      ],
+      "answers": 36500,
+      "sha256": "33c8f9c6e6eb5a66575004e409c73b3f0820faaafbb0f91db565603238e52623",
+      "milliseconds": {
+        "Polars": 67.198667,
+        "QC": 7.350042,
+        "NumPy": 9.540042
+      }
+    },
+    {
+      "case": "late",
+      "seed": 4137,
+      "input": "Polars",
+      "inputs_sha256": "a275ab3953775fe4517055b9fa7b6b255d4d0c9474d306d7709a2198c95c6c1a",
+      "order": [
+        "Polars",
+        "NumPy",
+        "QC"
+      ],
+      "answers": 36500,
+      "sha256": "50ff44a5e0e17fda0f08e34ab52e914605dca66b5ab3798c61cd4cbfb626c13f",
+      "milliseconds": {
+        "Polars": 66.566292,
+        "NumPy": 9.823625,
+        "QC": 7.714166
+      }
+    },
+    {
+      "case": "sorted",
+      "seed": 4132,
+      "input": "Polars",
+      "inputs_sha256": "70fdfedee4a7936913509b59e7c258c1fd9bca8e9057ad800b2c48a0f4ccba31",
+      "order": [
+        "QC",
+        "NumPy",
+        "Polars"
+      ],
+      "answers": 365,
+      "sha256": "6400f21428e943aa276c84275dc7e1e4a78ce7646cca18ed8b99d1a3e275e792",
+      "milliseconds": {
+        "QC": 2.388584,
+        "NumPy": 5.409208,
+        "Polars": 16.301917
+      }
+    },
+    {
+      "case": "sorted",
+      "seed": 4133,
+      "input": "Polars",
+      "inputs_sha256": "bb958152807e4916dbd4eb488f2b6d107fce95ced14ee2acdf65df6719bb6667",
+      "order": [
+        "QC",
+        "Polars",
+        "NumPy"
+      ],
+      "answers": 365,
+      "sha256": "574c616cb96936ee415dc1f9527a7b10c4195f1add902ea4900c464ad8680ef2",
+      "milliseconds": {
+        "QC": 2.27675,
+        "Polars": 15.858375,
+        "NumPy": 5.120916
+      }
+    },
+    {
+      "case": "sorted",
+      "seed": 4134,
+      "input": "Polars",
+      "inputs_sha256": "a353abbad80920ae2d93b47dfae09fc177aad0877343e594059cc86e5b85dec7",
+      "order": [
+        "NumPy",
+        "QC",
+        "Polars"
+      ],
+      "answers": 365,
+      "sha256": "73217a96fd87dec84509739cc38ded5178fc3537957d148c3b4783b7c0d6c28a",
+      "milliseconds": {
+        "NumPy": 5.02325,
+        "QC": 2.465708,
+        "Polars": 16.095042
+      }
+    },
+    {
+      "case": "sorted",
+      "seed": 4135,
+      "input": "Polars",
+      "inputs_sha256": "31b087c6bcd7f59b43cc0cfb3c36a088630a5463d47446a7d9a4e3377bbf3dce",
+      "order": [
+        "NumPy",
+        "Polars",
+        "QC"
+      ],
+      "answers": 365,
+      "sha256": "ac4e1a66d2768665648f2f5da5b8e81b446b4e5b05e57fd8580f54266ef23d47",
+      "milliseconds": {
+        "NumPy": 5.408917,
+        "Polars": 15.778167,
+        "QC": 2.423875
+      }
+    },
+    {
+      "case": "sorted",
+      "seed": 4136,
+      "input": "Polars",
+      "inputs_sha256": "4d658297dddbcbefede1496ff0cc19d68ee71927d2a399c8fd4fea508bd29b78",
+      "order": [
+        "Polars",
+        "QC",
+        "NumPy"
+      ],
+      "answers": 365,
+      "sha256": "f0fda2e06220681b124d1d29f2366836aa725f2c3c81785f4f60deefeac538ed",
+      "milliseconds": {
+        "Polars": 15.743417,
+        "QC": 2.533208,
+        "NumPy": 5.7475
+      }
+    },
+    {
+      "case": "sorted",
+      "seed": 4137,
+      "input": "Polars",
+      "inputs_sha256": "dea40c50ce6e85555189220e16095601bb2f0d538169661955971a18d0b4c8fd",
+      "order": [
+        "Polars",
+        "NumPy",
+        "QC"
+      ],
+      "answers": 365,
+      "sha256": "ad446939aad707abad9901dd523dd67c5ab59cc93d308f1da30f1e89becf504b",
+      "milliseconds": {
+        "Polars": 17.147583,
+        "NumPy": 5.676833,
+        "QC": 3.206
+      }
+    }
+  ]
+}

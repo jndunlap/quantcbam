@@ -1,0 +1,233 @@
+---
+title: "Errors"
+description: "What each error means and whether to fix your data or wait."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+In Python, catch `QuantCbamError` for any library error or a subclass for a specific action.
+
+```text
+QuantCbamError
+├── InputError
+│   ├── InvalidInput  (also a ValueError)
+│   ├── MissingAuction
+│   └── MissingFixing
+└── EngineError
+```
+
+## Python and C++ errors
+
+The C++ exceptions follow the same hierarchy. Their base, `qc::Error`, derives from `std::runtime_error`.
+
+| Python exception | C++ equivalent |
+| --- | --- |
+| [`QuantCbamError`](#quantcbamerror) | `qc::Error` |
+| [`InputError`](#inputerror) | `qc::InputError` |
+| [`InvalidInput`](#invalidinput) | `qc::InvalidInput` |
+| [`MissingAuction`](#missingauction) | `qc::MissingAuction` |
+| [`MissingFixing`](#missingfixing) | `qc::MissingFixing` |
+| [`EngineError`](#engineerror) | `qc::EngineError` |
+
+## QuantCbamError
+
+Catch this base class to log any library error. Python subclasses inherit the same constructor.
+
+```text Signature wrap
+QuantCbamError(message: str, detail: Mapping[str, Any] | None = None)
+```
+
+`error.message` is the text you get from `str(error)`. The class attribute `code` defaults to `0` on both base classes. For the actual status returned by the engine, read `error.detail["code"]`.
+
+If `import quant_cbam` raises `ImportError`, check the library path and the [required ABI version](/reference/cpp-build#the-abi-check). Use the library from this release or a later compatible build with all required functions. If you set `QUANT_CBAM_LIBRARY`, make sure it points to the intended build. Reinstall the package or run `scripts/build-python.sh` from the matching checkout to rebuild the library.
+
+### Error details
+
+Python's `error.detail` is a `dict[str, Any]`. The first three keys always appear. Use `.get()` for optional fields.
+
+| Key | Python type | Meaning |
+| --- | --- | --- |
+| `code` | `int` | Error number |
+| `kind` | `str` | Exception class name |
+| `message` | `str` | `str(error)` |
+| `table` | `str` | Source table, such as `auctions`, `published`, `imports`, `forecast`, `holidays` or `no_auction_weeks` |
+| `row` | `int` | Position in the source table, from zero |
+| `batch_index` | `int` | Position of the failing [snapshot query](/reference/batches#raises), from zero, also on a [refused row](/reference/batches#refused-rows). Python scalar calls omit this field. A one-row column has index 0. |
+| `column` | `str` | Field, such as `clearing_price` or `date` |
+| `week`, `week_start` | `str` | Missing ISO week and start date as text |
+| `reason` | `str` | [MissingFixing](#missingfixing) cause |
+| `readings` | `str` | The [readings of open law](/readings) the refusing rule depends on, such as `"R-1, R-2, R-3, R-4, R-5, R-6, R-8, R-9"` for a price. Present beside `rule` when the rule depends on any. |
+| `rule`, `rule_url` | `str` | The article the refusing rule applies and its EUR-Lex link, such as `Article 21(1)` for a day with no price on sale. Absent from an error about a row of your data (one with `table`) and from an input the library rejects before the engine runs. |
+
+### Exception accessors
+
+`qc::Error` and its subclasses take four required arguments. Read the message with `what()` and use the typed accessors for individual details.
+
+```cpp
+Error(int code, std::string kind, const std::string &message, std::string json);
+const char *what() const noexcept;
+int code() const noexcept;
+const std::string &kind() const noexcept;
+const std::string &detail_json() const noexcept;
+std::optional<std::string> detail(std::string_view key) const;
+std::optional<std::string> table() const;
+std::optional<std::int64_t> row() const;
+std::optional<std::string> column() const;
+```
+
+`detail(key)` returns text even for numbers. An absent key gives `std::nullopt`. `detail_json()` returns the complete JSON object. Copy the message, kind or JSON if you need it after the exception goes out of scope.
+
+The public test helper `static std::map<std::string, std::string> parse_flat_json(std::string_view s)` on `qc::Error` reads top-level values as text. It may return partial results for malformed JSON.
+
+## InputError
+
+Catch this class for the three input errors below. An unfamiliar positive engine status below 100 also maps here. Catch [MissingFixing](#missingfixing) first if you might wait for a price.
+
+## InvalidInput
+
+**Code 1.** A field is missing, badly formatted or out of range. When the error identifies a row, fix the named field and retry. For a [snapshot](/reference/batches#raises), also check column lengths and forecast dates. An unknown `schema` name or unsupported `serialize` value raises this error too.
+
+[fixing](/reference/fixing) rejects an invalid period or index, empty inputs, fractional-cent release prices and releases for AUCTION. Supply at most one release per eligible CBAM period and date it after the period ends.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+row = dict(date="2027-04-06", clearing_price="80.00", volume=0)
+try:
+    qc.price([row], "2027-04-14", typed=True)
+except qc.InvalidInput as error:
+    for key in ("table", "row", "column"):
+        print(key, error.detail[key])
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> rows = {{qc::Date{2027, 4, 6}, qc::Eur::parse("80.00"), 0}};
+    try {
+        (void)qc::price_in_force(rows, qc::Date{2027, 4, 14});
+    } catch (const qc::InvalidInput &error) {
+        std::cout << "table " << error.table().value_or("") << "\n";
+        std::cout << "row " << error.row().value_or(-1) << "\n";
+        std::cout << "column " << error.column().value_or("") << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+table auctions
+row 0
+column volume
+```
+
+Each function's Raises section lists its limits. Common fixes follow.
+
+- **A float price, or a fraction of a cent.** Pass prices as text or `Decimal`, in whole cents ([Auction](/reference/types#auction)).
+- **Two same-day auctions with the same `auction` label.** Give them different labels.
+- **A `datetime` with a timezone.** Convert it to the local date in Brussels first ([DateLike](/reference/types#datelike)).
+- **A single date where a list is expected**, such as `holidays="2027-12-31"` ([last_week_of_quarter](/reference/last-week-of-quarter#raises)).
+- **A count out of range**, such as a negative `mass_kg`, or `repurchased` above `bought` ([repurchase_cap](/reference/repurchase-cap#raises)).
+
+In C++ a floating-point price or a single date doesn't compile, and `qc::Eur::parse` refuses a fraction of a cent before any row is built.
+
+## MissingAuction
+
+**Code 2.** [`price_in_force`](/reference/price-in-force) or [`price`](/reference/batches#price) needs [more auction data](/concepts/price-in-force#which-auctions-to-pass). `week` and `week_start` name the week to add. Pass its auctions, mark cancelled ones `cancelled=True`, or name it in `no_auction_weeks` only if no auctions were scheduled. If `row` is set instead, that auction from an earlier week has no price and isn't marked cancelled.
+
+[fixing](/reference/fixing) checks the entire history through `as_of`. Supply a price or cancellation for each auction and fill gaps between auction weeks. The weeks containing 25 December or 1 January may be absent. This call has no `no_auction_weeks` option.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+rows = [qc.Auction("2027-03-02", "70.00", 1000)]
+try:
+    qc.price(rows, "2027-03-23", typed=True)
+except qc.MissingAuction as error:
+    print(error.detail["week"], error.detail["week_start"])
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> rows = {{qc::Date{2027, 3, 2}, qc::Eur::parse("70.00"), 1000}};
+    try {
+        (void)qc::price_in_force(rows, qc::Date{2027, 3, 23});
+    } catch (const qc::MissingAuction &error) {
+        std::cout << error.detail("week").value_or("") << " "
+                  << error.detail("week_start").value_or("") << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-W11 2027-03-15
+```
+
+15 March starts the missing week. The 2 March price can't stand in for it.
+
+## MissingFixing
+
+**Code 3.** [`price_in_force`](/reference/price-in-force) or [`price`](/reference/batches#price) cannot find an applicable price. Read `detail["reason"]` in Python. C++ adds `std::optional<std::string> reason() const` on `qc::MissingFixing`.
+
+For [fixing](/reference/fixing), read the message. A period may still be open, a carry may lack an earlier auction, or the request may fall outside the CBAM calendar. With `partial=True` a running week still needs a successful auction and a longer average needs a complete fixing.
+
+| Reason | Cause | Do |
+| --- | --- | --- |
+| `before_weekly_pricing` | A day before 5 January 2027 | Wait |
+| `holidays` | Commission holidays leave a gap between prices | Wait |
+| `auctions_missing` | Your history starts too late, is empty or has no priced auction | Add auctions from the Monday the message names, then retry |
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+try:
+    qc.price([], "2027-01-04", typed=True)
+except qc.MissingFixing as error:
+    if error.detail["reason"] == "auctions_missing":
+        raise
+    print("Wait for a sale day")
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    try {
+        (void)qc::price_in_force(qc::AuctionHistory(), qc::Date{2027, 1, 4});
+    } catch (const qc::MissingFixing &error) {
+        if (error.reason() == "auctions_missing")
+            throw;
+        std::cout << "Wait for a sale day\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Wait for a sale day
+```
+
+## EngineError
+
+**Default code 201.** An engine failure, an unexpected status outside the input range or a [C++ ABI mismatch](/reference/cpp-build#the-abi-check) raises this error. For a mismatch, rebuild the headers and library from the same checkout. Otherwise report the message, actual code and smallest input that fails.

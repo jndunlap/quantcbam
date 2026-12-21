@@ -1,0 +1,144 @@
+---
+title: "surrender_due"
+description: "Find how many certificates to surrender for one year's imports and when they're due."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+How many certificates to surrender for one year's imports, and by when.
+
+Python uses [`qc.surrender`](/reference/batches#surrender). Pass the year as `import_year`. The older Python name `surrender_due` raises `DeprecationWarning`. C++ keeps `qc::surrender_due`.
+
+<CodeGroup>
+```python Python wrap
+def surrender(
+    imports: Obligation | Iterable[Import | Mapping[str, Any]],
+    import_year: SupportsIndex,
+    *,
+    declared: SupportsIndex | None = None,
+) -> SurrenderDue: ...
+```
+
+```cpp C++ wrap
+namespace quant_cbam {
+SurrenderDue surrender_due(View<Import> imports, int year,
+                           std::optional<std::int64_t> declared = std::nullopt);
+SurrenderDue surrender_due(const Obligation &obligation, int year,
+                           std::optional<std::int64_t> declared = std::nullopt);
+}
+```
+</CodeGroup>
+
+## Parameters
+
+| Name | Python type | C++ type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `imports` (C++ `obligation`) | [Obligation](/reference/types#obligation), or an iterable of [Import](/reference/types#import) or mappings | `View<Import>` or `const Obligation &` | required | Each import gives `date`, `mass_kg` (kg net mass) and `certificates` (whole certificates). One importer per call; leave out electricity and hydrogen. Other years' imports don't count. |
+| `import_year` (C++ `year`) | `int` | `int` | required | The import year, 2026 through 9998. |
+| `declared` | `int` or `None` | `std::optional<std::int64_t>` | `None` / `std::nullopt` | The verified emissions in your declaration, in whole certificates (tonnes CO2e). Leave it out for an estimate. |
+
+## Returns
+
+A [SurrenderDue](/reference/types#surrenderdue): `certificates` to surrender, the `deadline` (**30 September of the next year**, [Art. 22(1)](/rulebook#surrender)), whether you are `liable`, and whether the figure was `declared`.
+
+Without `declared`, quantcbam adds the year's [import certificates](/glossary#import-certificates). That can underestimate what you owe, because default values for the holding leave out the mark-up. Use the verified declaration when you have it. If you make no declaration, the authority's assessment counts.
+
+## Example
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+imports = [
+    qc.Import("2027-02-01", 30_000, 40),
+    qc.Import("2027-08-01", 30_000, 61),
+]
+estimate = qc.surrender(imports, 2027)
+due = qc.surrender(imports, 2027, declared=97)
+print(estimate.certificates, estimate.declared)
+print(due.certificates, due.declared, due.deadline)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> imports = {
+        {qc::Date{2027, 2, 1}, 30'000, 40},
+        {qc::Date{2027, 8, 1}, 30'000, 61},
+    };
+    auto estimate = qc::surrender_due(imports, 2027);
+    auto due = qc::surrender_due(imports, 2027, 97);
+    std::cout << estimate.certificates << " " << (estimate.declared ? "True" : "False") << "\n";
+    std::cout << due.certificates << " " << (due.declared ? "True" : "False") << " "
+              << due.deadline << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+101 False
+97 True 2028-09-30
+```
+
+The deadline stays on Saturday 30 September 2028. Allow time for [payment to clear](/reference/price-in-force#parameters) so the certificates are in your account before you surrender them.
+
+## Edge cases
+
+Where the answer differs from the year's total:
+
+- **50,000 kg or less** in the year: nothing is due, even if you pass `declared`.
+- **2026 imports** are due by 30 September 2027.
+- **A declaration of zero** gives zero. The result marks `declared` as `True` only if you are liable. Omit the declaration to get an estimate.
+- **A weekend deadline** stands: 30 September 2028 is a Saturday ([example](#example)).
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+small = [qc.Import("2027-02-01", 50_000, 90)]
+print(qc.surrender(small, 2027, declared=90).certificates)
+year_2026 = [qc.Import("2026-05-01", 60_000, 100)]
+due = qc.surrender(year_2026, 2026, declared=0)
+print(due.certificates, due.deadline, due.liable, due.declared)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> small = {{qc::Date{2027, 2, 1}, 50000, 90}};
+    std::cout << qc::surrender_due(small, 2027, 90).certificates << "\n";
+    std::vector<qc::Import> year_2026 = {{qc::Date{2026, 5, 1}, 60000, 100}};
+    auto due = qc::surrender_due(year_2026, 2026, 0);
+    std::cout << due.certificates << " " << due.deadline << " " << (due.liable ? "True" : "False") << " "
+              << (due.declared ? "True" : "False") << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+0
+0 2027-09-30 True True
+```
+
+## Raises
+
+- **[InvalidInput](/reference/errors#invalidinput)**: `year` outside 2026–9998 or not a whole number; `declared` negative or not a whole number; an invalid import row.
+- **[InputError](/reference/errors#inputerror)**: an input error from a newer native library that has no class of its own here (code 1 to 99).
+- **[EngineError](/reference/errors#engineerror)**: an internal fault, or in C++ a native library with the wrong ABI version. Report it.
+
+## See also
+
+- [Surrender for the year](/cookbook/annual-surrender): a worked case.
+- [After the year](/concepts/fifty-percent-rule#after-the-year): surrender, sell-back and cancellation.

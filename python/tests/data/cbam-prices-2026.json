@@ -1,0 +1,23 @@
+{
+  "about": "The CBAM certificate prices the Commission published for 2026, with the auction totals behind each. tests/test_published_prices.py rebuilds each quarter from its totals and checks that quant_cbam.fixing gives the published price, with no EEX data.",
+  "published": {
+    "source": "European Commission, Directorate-General for Taxation and Customs Union, 'Price of CBAM certificates', table 'CBAM Certificate price'",
+    "url": "https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism/price-cbam-certificates_en",
+    "read_on": "2026-12-20",
+    "rule": "Regulation (EU) 2023/956, Article 21, and Commission Implementing Regulation (EU) 2025/2548, Article 1: in 2026, the volume-weighted average of the auction clearing prices of each calendar quarter.",
+    "rule_urls": [
+      "http://publications.europa.eu/resource/celex/02023R0956-20251020",
+      "http://publications.europa.eu/resource/celex/32025R2548"
+    ]
+  },
+  "totals": {
+    "source": "Derived from the EEX 'Emission Spot Primary Market Auction Report 2026', downloaded on 2026-12-17 and summed per quarter over every platform, as recorded in engine/reference/fixing.md. The auction rows are not in this repository (EEX terms, see that file). The opt-in test engine/crates/euets-fixing/tests/eex.rs checks the same totals against a local export.",
+    "average": "volume-weighted average clearing price in EUR, to six decimals, before rounding"
+  },
+  "quarters": [
+    {"period": "2026Q1", "published_on": "2026-04-07", "price": "75.36", "auctions": 54, "allowances": 119928500, "average": "75.364077"},
+    {"period": "2026Q2", "published_on": "2026-07-06", "price": "75.28", "auctions": 53, "allowances": 123871000, "average": "75.276574"},
+    {"period": "2026Q3", "published_on": "2026-10-05", "price": "82.32", "auctions": 59, "allowances": 123869500, "average": "82.318475"},
+    {"period": "2026Q4", "published_on": "2027-01-04", "price": null, "auctions": null, "allowances": null, "average": null}
+  ]
+}

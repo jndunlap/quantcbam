@@ -1,0 +1,270 @@
+/* quant_cbam site styles.
+   docs.json sets the colours (one accent: the logo blue) and the code theme. This file only
+   changes what the config can't. It targets Mintlify's own markup. Each selector starts
+   with `html` so it outranks Mintlify's rule for the same element whatever the load order.
+
+   Spacing (notes 24, "roomier"): body 16 px / 1.75; paragraphs 1.25em apart; list items
+   0.5em apart, 1em around lists; h2 3em above, 0.9em below; h3 2.2em above, 0.6em below;
+   code blocks and CodeGroups 1.75em above and below; table cells 10 px 14 px, tables 1.75em
+   around; callouts 1.75em around, padding 1.1rem 1.4rem; images 2em above and below; cards
+   1.25rem apart; sidebar items 7 px top and bottom, groups 2.25rem apart. Type sizes and
+   colours are unchanged. */
+
+/* ---------------------------------------------------------------- type scale
+   Body 16 px / 1.75, lead 18 px, H1 30 px, H2 22 px, H3 18 px. */
+html #content-area .mdx-content.prose {
+  font-size: 16px;
+  line-height: 1.75;
+}
+html #content-area div.mdx-content.prose > span[data-as="p"] {
+  margin-top: 1.25em;
+  margin-bottom: 1.25em;
+}
+html #page-title {
+  font-size: 30px;
+  line-height: 1.2;
+}
+html #header .prose.text-lg {
+  font-size: 18px;
+  line-height: 1.55;
+}
+html #content-area .mdx-content h2 {
+  font-size: 22px;
+  line-height: 1.3;
+  margin-top: 3em;
+  margin-bottom: 0.9em;
+}
+html #content-area .mdx-content h3 {
+  font-size: 18px;
+  line-height: 1.35;
+  margin-top: 2.2em;
+  margin-bottom: 0.6em;
+}
+
+/* --------------------------------------------------------------------- lists */
+html #content-area .mdx-content :is(ul, ol):not([role="tablist"]):not(.not-prose *) {
+  margin-top: 1em;
+  margin-bottom: 1em;
+}
+html #content-area .mdx-content :is(ul, ol):not([role="tablist"]):not(.not-prose *) > li {
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+}
+
+/* -------------------------------------------------------------------- tables */
+html #content-area .mdx-content [data-table-wrapper="true"] {
+  margin-top: 1.75em;
+  margin-bottom: 1.75em;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+html #content-area .mdx-content table :is(th, td) {
+  padding: 10px 14px;
+}
+
+/* ------------------------------------------------------------------ callouts */
+html #content-area .mdx-content .callout {
+  margin-top: 1.75em;
+  margin-bottom: 1.75em;
+  padding: 1.1rem 1.4rem;
+}
+
+/* -------------------------------------------------------------------- images
+   Plain <img> charts sit inside Mintlify's zoom trigger. */
+html #content-area .mdx-content .zoom-image-trigger img {
+  margin-top: 2em;
+  margin-bottom: 2em;
+}
+
+/* --------------------------------------------------------------------- cards */
+html #content-area .mdx-content .card-group {
+  row-gap: 1.25rem;
+  column-gap: 1.25rem;
+  margin-top: 1.75em;
+  margin-bottom: 1.75em;
+}
+html #content-area .mdx-content .card-group > .card {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* ------------------------------------------------------------------- sidebar
+   More room per item and between groups; widths unchanged. */
+html #sidebar #navigation-items li > a {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+html #sidebar #navigation-items > div + div {
+  margin-top: 2.25rem;
+}
+
+/* --------------------------------------------------------------------- links
+   Links in running text: the accent colour at normal weight, with a thin, faint underline
+   that darkens on hover. Mintlify's default is bold with a solid 1-2 px bottom border. */
+html #content-area .mdx-content :is([data-as="p"], li, td, th) a {
+  color: rgb(var(--primary));
+  font-weight: inherit;
+  border-bottom: 0;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: rgb(var(--primary) / 0.35);
+}
+html #content-area .mdx-content :is([data-as="p"], li, td, th) a:hover {
+  text-decoration-color: rgb(var(--primary));
+}
+html.dark #content-area .mdx-content :is([data-as="p"], li, td, th) a {
+  color: rgb(var(--primary-light));
+  text-decoration-color: rgb(var(--primary-light) / 0.4);
+}
+
+/* --------------------------------------------------------------- inline code
+   Lighter than Mintlify's gray pill: a smaller font, a faint background, little padding. */
+html #content-area code:not(pre *) {
+  font-size: 0.86em;
+  font-weight: 500;
+  padding: 0.1em 0.3em;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background-color: rgb(var(--gray-100) / 0.6);
+}
+html.dark #content-area code:not(pre *) {
+  background-color: rgb(255 255 255 / 0.06);
+}
+/* in tables full of field names, lighter still */
+html #content-area td code:not(pre *) {
+  font-size: 0.82em;
+  padding: 0 0.2em;
+  background-color: rgb(var(--gray-100) / 0.45);
+}
+
+/* --------------------------------------------------------------- code blocks
+   An 8 px radius, a hairline border, 1.75em above and below. A titled block loses the
+   padding between its outer frame and the code. */
+html #content-area .code-block,
+html #content-area .code-group {
+  margin-top: 1.75em;
+  margin-bottom: 1.75em;
+}
+html #content-area .code-block {
+  border-radius: 8px;
+  border-width: 1px;
+}
+html #content-area .code-block:has([data-component-part="code-block-header"]) {
+  padding: 0;
+}
+html #content-area .code-block [data-component-part="code-block-header"] {
+  border-radius: 8px 8px 0 0;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+html #content-area .code-block [data-component-part="code-block-root"] {
+  border-radius: 7px;
+}
+html #content-area .code-block:has([data-component-part="code-block-header"]) [data-component-part="code-block-root"] {
+  border-radius: 0 0 7px 7px;
+}
+
+/* Code and its output read as one unit. The block or CodeGroup (Reference and Cookbook
+   examples, with Python and C++ tabs) before an "Output" or "Python output" block loses its
+   bottom margin and bottom corners, and so does the pane inside it: a block's code root, or a
+   group's code root and tab panel focus ring (Mintlify's rounded-xt). The output block sits
+   flush under it, with square top corners. */
+html #content-area :is(.code-block, .code-group):has(+ .code-block [data-component-part="code-block-header-filename"] :is([title="Output"], [title="Python output"])) {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+html #content-area :is(.code-block, .code-group):has(+ .code-block [data-component-part="code-block-header-filename"] :is([title="Output"], [title="Python output"])) [data-component-part="code-block-root"],
+html #content-area .code-group:has(+ .code-block [data-component-part="code-block-header-filename"] :is([title="Output"], [title="Python output"])) [role="tabpanel"]::before {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+html #content-area :is(.code-block, .code-group) + .code-block:has([data-component-part="code-block-header-filename"] :is([title="Output"], [title="Python output"])) {
+  margin-top: -1px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+html #content-area :is(.code-block, .code-group) + .code-block:has([data-component-part="code-block-header-filename"] :is([title="Output"], [title="Python output"])) [data-component-part="code-block-header"] {
+  border-radius: 0;
+}
+
+/* --------------------------------------------------------------------- steps
+   Less space between steps, and around the code inside a step. */
+html #content-area .steps {
+  margin-top: 1.25rem;
+  margin-bottom: 1rem;
+}
+html #content-area .steps .step-container {
+  padding-bottom: 0.5rem;
+}
+html #content-area .steps .code-block {
+  margin-top: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+/* --------------------------------------------------------------- focus rings
+   Rings only for keyboard focus (:focus-visible): 2 px, in the accent colour. Nothing on a
+   mouse click. A square link (header tabs, text links, logo) gets the sidebar's 12 px
+   radius; :where() keeps that at zero specificity, so a rounded element keeps its own. */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid rgb(var(--primary));
+  outline-offset: 2px;
+}
+html.dark :focus-visible {
+  outline-color: rgb(var(--primary-light));
+}
+:where(a:focus-visible) {
+  border-radius: 12px;
+}
+
+/* Navigation links (the header tabs and the sidebar): no outline at all. A click there
+   changes the page and leaves focus on the link, so even a :focus-visible ring would show
+   after a mouse click. Keyboard focus shows as the accent colour on a faint accent background,
+   so it is not colour alone (an underline doubled the active tab's bar). */
+html #navbar .nav-tabs-item:is(:focus, :focus-visible),
+html #sidebar a:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+html #navbar .nav-tabs-item:focus-visible,
+html #sidebar a:focus-visible {
+  color: rgb(var(--primary));
+  background-color: rgb(var(--primary) / 0.1);
+  border-radius: 12px;
+}
+html.dark #navbar .nav-tabs-item:focus-visible,
+html.dark #sidebar a:focus-visible {
+  color: rgb(var(--primary-light));
+  background-color: rgb(var(--primary-light) / 0.15);
+}
+
+/* ------------------------------------------------------------------- logo
+   The wordmark is wide and heavy: keep it a little smaller than the default 28px. */
+img.nav-logo {
+  height: 1.3rem;
+}
+
+/* ----------------------------------------------------------------- badges
+   The Python and C++ badges, inverted in the logo's colours: ink and blue on light pages,
+   white and light blue on dark ones. */
+span[data-badge="true"][data-color="gray"] {
+  --color-bg: #0b0c10;
+  --color-text: #ffffff;
+}
+span[data-badge="true"][data-color="blue"] {
+  --color-bg: #3a5ecc;
+  --color-text: #ffffff;
+}
+.dark span[data-badge="true"][data-color="gray"] {
+  --color-bg: #ffffff;
+  --color-text: #0b0c10;
+}
+.dark span[data-badge="true"][data-color="blue"] {
+  --color-bg: #87a3f8;
+  --color-text: #0b0c10;
+}

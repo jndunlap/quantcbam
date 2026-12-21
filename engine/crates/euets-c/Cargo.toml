@@ -1,0 +1,23 @@
+[package]
+name = "euets-c"
+description = "Native CBAM certificate calculations for the quant_cbam Python package and C++ header"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = true
+readme = "README.md"
+include = ["src/**", "README.md"]
+
+[lib]
+# libeuets_c.so / libeuets_c.dylib / euets_c.dll, and the static archive.
+name = "euets_c"
+crate-type = ["cdylib", "staticlib", "rlib"]
+doctest = false
+
+# The engine crates of this repository and nothing else: no crate from crates.io.
+[dependencies]
+cbam-engine = { path = "../cbam-engine", version = "0.1.0" }
+euets-fixing = { path = "../euets-fixing", version = "0.1.0" }
+euets-rules = { path = "../euets-rules", version = "0.1.0" }

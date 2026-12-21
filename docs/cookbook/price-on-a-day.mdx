@@ -1,0 +1,185 @@
+---
+title: "Price a purchase"
+description: "Find what a certificate costs on the day your payment clears, and what an order costs before fees."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+For anyone buying certificates from 1 February 2027: you pay the price in force on the day your payment clears.
+
+<Info>
+**Scenario:** the importer buys 61, 20 and 7 certificates on the last open Fridays of June, September and December 2027 ([Overview](/cookbook)).
+</Info>
+
+## You need
+
+- The [scenario files](/cookbook#the-scenario), saved next to your program.
+- The EU ETS auctions of the week before each purchase, from every platform ([which auctions](/concepts/price-in-force#which-auctions-to-pass)).
+- The Commission holidays, the day each payment will clear, and the quantity.
+
+## Steps
+
+### 1. Price each purchase
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import auctions, holidays
+
+total = 0
+for day, quantity in [("2027-06-25", 61), ("2027-09-24", 20), ("2027-12-17", 7)]:
+    price = qc.price(auctions, day, holidays=holidays, typed=True)
+    total += price.value * quantity
+    print(day, price.week, price.value, "x", quantity, "=", price.value * quantity)
+print("Total", total)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+#include "scenario.hpp"
+
+#include <cstdint>
+#include <iostream>
+#include <utility>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<std::pair<const char *, std::int64_t>> orders = {
+        {"2027-06-25", 61}, {"2027-09-24", 20}, {"2027-12-17", 7}};
+    qc::Eur total;
+    for (const auto &[day, quantity] : orders) {
+        auto price = qc::price_in_force(scenario::auctions, qc::Date::parse(day), scenario::calendar);
+        total += price.value * quantity;
+        std::cout << day << " " << price.week << " " << price.value << " x " << quantity << " = "
+                  << price.value * quantity << "\n";
+    }
+    std::cout << "Total " << total << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-06-25 2027-W24 87.00 x 61 = 5307.00
+2027-09-24 2027-W37 93.00 x 20 = 1860.00
+2027-12-17 2027-W49 90.50 x 7 = 633.50
+Total 7800.50
+```
+
+Each price is the volume-weighted average of the previous week's auctions ([the price window](/concepts/price-in-force#published-next-week)).
+
+### 2. Tell a gap in your data from a day with no price
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+april = [qc.Auction("2027-04-06", "80.00", 1000)]
+for day in ("2027-04-27", "2026-12-30"):
+    try:
+        qc.price(april, day, typed=True)
+    except qc.MissingAuction as error:
+        print(day, "fetch", error.detail["week"])
+    except qc.MissingFixing as error:
+        print(day, "wait,", error.detail["reason"])
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> april = {{{2027, 4, 6}, qc::Eur::parse("80.00"), 1000}};
+    for (const char *day : {"2027-04-27", "2026-12-30"}) {
+        try {
+            (void)qc::price_in_force(april, qc::Date::parse(day));
+        } catch (const qc::MissingAuction &error) {
+            std::cout << day << " fetch " << error.detail("week").value_or("") << "\n";
+        } catch (const qc::MissingFixing &error) {
+            std::cout << day << " wait, " << error.reason().value_or("") << "\n";
+        }
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-04-27 fetch 2027-W16
+2026-12-30 wait, before_weekly_pricing
+```
+
+Pass a cancelled auction with `cancelled=True`. If all auctions that week were cancelled, the last price carries over. Otherwise the auctions with prices set the average ([example](/reference/price-in-force#example)).
+
+## What it means
+
+- **The 88 certificates cost EUR 7,800.50 before fees**, if each payment clears on its Friday.
+- **A payment that clears once the price has changed is returned.** The 17 December order must clear by Monday 20 December ([date of purchase](/rulebook#date-of-purchase)).
+- For **`MissingAuction`**, add the missing week or fix the row named in the error. For **`MissingFixing`**, check the [reason](/reference/errors#missingfixing). Add earlier auctions for `auctions_missing`. Otherwise wait for a sale day.
+
+## Variations
+
+### Holidays
+
+The real 2027 closures move two sale windows. Easter Monday, 29 March, delays the publication of week 12's price to Tuesday 30 March, so week 11's price is still on sale that day. The closure from 23 to 31 December leaves the week of 27 December with no working day, so no price is on sale on Monday 3 January 2028.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import auctions, holidays
+
+march = [qc.Auction("2027-03-16", "80.00", 1000), qc.Auction("2027-03-23", "84.00", 1000)]
+for day in ("2027-03-30", "2027-03-31"):
+    print(day, qc.price(march, day, holidays=holidays, typed=True).week)
+for day in ("2028-01-02", "2028-01-03"):
+    try:
+        print(day, qc.price(auctions, day, holidays=holidays, typed=True).week)
+    except qc.MissingFixing as error:
+        print(day, error.detail["reason"])
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+#include "scenario.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> march = {{{2027, 3, 16}, qc::Eur::parse("80.00"), 1000},
+                                      {{2027, 3, 23}, qc::Eur::parse("84.00"), 1000}};
+    for (int day : {30, 31})
+        std::cout << "2027-03-" << day << " "
+                  << qc::price_in_force(march, qc::Date{2027, 3, day}, scenario::calendar).week << "\n";
+    for (qc::Date day : {qc::Date{2028, 1, 2}, qc::Date{2028, 1, 3}}) {
+        try {
+            auto price = qc::price_in_force(scenario::auctions, day, scenario::calendar);
+            std::cout << day << " " << price.week << "\n";
+        } catch (const qc::MissingFixing &error) {
+            std::cout << day << " " << error.reason().value_or("") << "\n";
+        }
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-03-30 2027-W11
+2027-03-31 2027-W12
+2028-01-02 2027-W50
+2028-01-03 holidays
+```
+
+Week 50's price stays on sale to Sunday 2 January ([open point 6](/rulebook#open-points)). The next price is on sale from Tuesday 4 January. The Commission's 2028 list ([C/2026/3802](http://data.europa.eu/eli/C/2026/3802/oj)) has no holiday before 13 April, so these January dates need none.
+
+### Many days, or your own files
+
+`qc.price(auctions, [day, ...])` prices a column of days from rows read once ([Snapshots and batches](/reference/batches)). To read auctions from a CSV or a DataFrame, see [Load your data](/cookbook/load-your-data).
+
+**Next:** [Plan quarter-end holdings](/cookbook/holding-at-quarter-end)

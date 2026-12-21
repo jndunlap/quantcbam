@@ -1,0 +1,81 @@
+---
+title: "C++ build and link"
+sidebarTitle: "C++ build and link"
+description: "The C++ headers, static or shared linking, the ABI check, and the compilers and platforms tested."
+---
+
+<Badge color="blue" size="inline">C++</Badge>
+
+Use a C++17 compiler. Rust 1.82 or later is needed only to build from source. The [C++ quickstart](/quickstart-cpp#install) has the build commands and a complete program.
+
+## The headers
+
+Include `quant_cbam.hpp` from `cpp/include`. It defines the C++ interface in `namespace quant_cbam` and includes `quant_cbam.h`, the C interface to the Rust library. Keep both headers together.
+
+## Prebuilt package
+
+`scripts/package-cpp.sh` builds a package, `quant_cbam-VERSION-OS-ARCH`, with the headers, the library static and shared, and a CMake package file. Building it needs Rust; using it doesn't. With the package's folder on `CMAKE_PREFIX_PATH`:
+
+```cmake
+find_package(quant_cbam 0.1 REQUIRED)
+target_link_libraries(app PRIVATE quant_cbam::quant_cbam)
+```
+
+The library is linked statically. Set `QUANT_CBAM_SHARED` to `ON` before `find_package` to link the shared library, and ship it with your program: next to it on Windows, or on its rpath elsewhere. Before version 1.0, a package matches only a request for the same minor version.
+
+The unpacked packages passed static and shared consumer tests on macOS arm64 and Debian 12 arm64 and x86-64. The Linux x86-64 run used emulation. Windows and Intel macOS remain unverified.
+
+## Static or shared
+
+CMake 3.16 or later can build and link the Rust library for your target. With an existing target named `app`, add the following to `CMakeLists.txt`.
+
+```cmake
+add_subdirectory(path/to/quantcbam/cpp)
+target_link_libraries(app PRIVATE quant_cbam::quant_cbam)
+```
+
+| CMake setting | Default | Effect |
+| --- | --- | --- |
+| `QUANT_CBAM_SHARED` | `OFF` | Set to `ON` to load the engine at runtime. Ship the shared library with your program. |
+| `QUANT_CBAM_TESTS` | `ON` for a top-level build, `OFF` as a subdirectory | Builds tests and the C++20 benchmark |
+| `QUANT_CBAM_CARGO` | Auto-detected | Path to the Cargo executable |
+| `QUANT_CBAM_INSTALL` | `ON` for a top-level build, `OFF` as a subdirectory | Adds install rules: `cmake --install` puts the headers, both libraries and the CMake package under the prefix |
+
+For a manual build, run `cargo build --release --locked -p euets-c` from `engine/`. The default output directory is `engine/target/release/`.
+
+| Platform | Static library and extra link inputs | Shared library |
+| --- | --- | --- |
+| macOS | `libeuets_c.a` | `libeuets_c.dylib` |
+| Linux | `libeuets_c.a` with `-lpthread -ldl -lm` | `libeuets_c.so` |
+| Windows (MSVC) | `euets_c.lib` with `ws2_32`, `userenv`, `bcrypt`, `ntdll`, `advapi32` and `kernel32` | Link `euets_c.dll.lib` and ship `euets_c.dll` |
+
+## The ABI check
+
+The first calculation compares the linked library's binary interface (ABI) with `ETS_ABI_VERSION` in `quant_cbam.h`. The major versions must match. The library's minor version must be at least as high as the header's.
+
+If you get [`qc::EngineError`](/reference/errors#engineerror), check the library your program loaded against the header used to build it.
+
+```cpp
+#include "quant_cbam.hpp"
+#include <iostream>
+
+int main() {
+    const auto required = ETS_ABI_VERSION;
+    const auto linked = ets_abi_version();
+    const bool compatible = (required >> 16) == (linked >> 16) &&
+                            (linked & 0xffff) >= (required & 0xffff);
+    std::cout << (compatible ? "Compatible ABI" : "Incompatible ABI") << '\n';
+}
+```
+
+```text Output
+Compatible ABI
+```
+
+If the versions are incompatible, rebuild the library and application from the same checkout. `quant_cbam::engine_version()` reports the engine release and skips the ABI check.
+
+## Compilers and platforms
+
+The local checks used Apple Clang 21 on macOS and GCC 12 on Linux. MSVC remains unverified.
+
+Run `scripts/check-cpp.sh --quick` for C++17 tests. The full `scripts/check-cpp.sh` also checks C++20, the C header, shared linking and the address, undefined behavior and thread sanitizers.

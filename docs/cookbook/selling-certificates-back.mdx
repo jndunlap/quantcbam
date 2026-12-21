@@ -1,0 +1,114 @@
+---
+title: "Sell back the excess"
+description: "After surrender, check how many certificates you can ask to sell back and when to submit the request."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+After surrender, use your balance and purchase history to calculate the refund request.
+
+<Info>
+**Scenario:** the importer bought 88 certificates in 2027 and surrendered 80 for that year's steel imports.
+</Info>
+
+## You need
+
+- Save [`scenario.py` or `scenario.hpp`](/cookbook#the-scenario) beside your program.
+- The [2027 imports](/cookbook/load-your-data) and [verified declaration](/cookbook/annual-surrender).
+- The number bought in 2027 and any certificates already sold back from that year.
+- The date you intend to request the refund.
+
+## Steps
+
+### 1. Separate the refundable balance from certificates at risk
+
+Combine the three 2027 purchases to apply the obligation and cap once. The first purchase date identifies the year. Keep each price for the refund.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import declared, imports
+
+lot = qc.split(
+    imports, 2027, quantity=88, purchased_on="2027-06-25", declared=declared
+)
+print("Surrendered", lot.surrendered)
+print("Sell back", lot.refundable, "by", lot.sell_back_by)
+print("At risk", lot.at_risk)
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    auto lot = qc::holding_split(scenario::imports, 2027, 88, qc::Date{2027, 6, 25}, scenario::declared);
+    std::cout << "Surrendered " << lot.surrendered << "\n"
+              << "Sell back " << lot.refundable << " by " << lot.sell_back_by << "\n"
+              << "At risk " << lot.at_risk << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Surrendered 80
+Sell back 8 by 2028-10-31
+At risk 0
+```
+
+### 2. Limit the request to the remaining excess
+
+On 15 October, check the cap for the **purchase year**. Deduct any prior sales from the excess as well. Here the importer has made none.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import declared, imports
+
+bought, sold = 88, 0
+surrendered = qc.surrender(imports, 2027, declared=declared).certificates
+cap = qc.repurchase(
+    imports, 2027, purchased=bought, repurchased=sold, as_of="2028-10-15"
+)
+excess = max(bought - surrendered - sold, 0)
+print("Remaining cap", cap)
+print("Request", min(excess, cap))
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <algorithm>
+#include <cstdint>
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    const std::int64_t bought = 88, sold = 0;
+    auto surrendered = qc::surrender_due(scenario::imports, 2027, scenario::declared).certificates;
+    auto cap = qc::repurchase_cap(scenario::imports, 2027, bought, sold, qc::Date{2028, 10, 15});
+    auto excess = std::max(bought - surrendered - sold, std::int64_t{0});
+    std::cout << "Remaining cap " << cap << "\n"
+              << "Request " << std::min(excess, cap) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Remaining cap 88
+Request 8
+```
+
+## What it means
+
+The cap is 88, but only eight certificates remain after surrender. Request a refund for **eight by 31 October 2028** at the prices paid. If the request succeeds, no 2027 certificates remain at risk of cancellation.
+
+## Variations
+
+- If three have already been sold back, set `sold` to 3. The [remaining cap](/reference/repurchase-cap#returns) falls to 85 and the excess to five.
+- If the importer bought all 88 in June 2028 instead, with no 2028 imports, the [2028 cap](/reference/holding-split#buying-the-following-year) is zero on 31 October 2028. All eight are at risk. Under quantcbam's reading of [open point 17](/rulebook#open-points), don't count on another request window in 2029.
+- If you keep any 2027 certificates, the [last surrender before cancellation](/rulebook#cancellation) is 30 September 2029.
+
+**Next:** [The whole year in one script](/cookbook/whole-year)

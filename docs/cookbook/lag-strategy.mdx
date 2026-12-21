@@ -1,0 +1,123 @@
+---
+title: "Time purchases with the lag strategy"
+sidebarTitle: "Use the lag strategy"
+description: "Use Friday's EUA quote to decide whether to cover a quarter-end shortfall early or wait."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+If you buy on Fridays, compare the fixed certificate price with that day's allowance price before you commit.
+
+<Info>
+**Scenario:** the steel importer starts April with no certificates and expects the May shipment.
+</Info>
+
+## You need
+
+- Save [`scenario.py` or `scenario.hpp`](/cookbook#the-scenario) beside your program.
+- The importer's February delivery and May plan, both known on 16 April.
+- April [auction results](/cookbook/load-your-data) and a hypothetical [EUA](/glossary#eua) quote for each decision day.
+- Buy if the gap **exceeds EUR 1**. Otherwise cover the shortfall on the [last open Friday](/cookbook/last-chance-to-buy).
+
+## Steps
+
+### 1. Find the shortfall
+
+Use the imports expected through 30 June. Subtract the certificates already held.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import imports
+
+held = 0
+minimum = qc.holding(imports, "2027-04-16", supplied=True)
+print("Shortfall", max(minimum - held, 0))
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <algorithm>
+#include <cstdint>
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    const std::int64_t held = 0;
+    auto minimum = qc::required_holding(scenario::imports, qc::Date{2027, 4, 16});
+    std::cout << "Shortfall " << std::max(minimum - held, std::int64_t{0}) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Shortfall 61
+```
+
+### 2. Test the price gap each Friday
+
+Subtract the [certificate price](/concepts/price-in-force) from Friday's EUA quote. Assume payment clears that day.
+
+<CodeGroup>
+```python Python wrap
+from decimal import Decimal
+import quant_cbam as qc
+from scenario import auctions, holidays
+
+quotes = [("2027-04-16", "83.80"), ("2027-04-23", "91.00"), ("2027-04-30", "91.50")]
+shortfall = 61
+for day, quote in quotes:
+    price = qc.price(auctions, day, holidays=holidays, typed=True).value
+    gap = Decimal(quote) - price
+    buy = gap > Decimal("1.00") or qc.last_week(day, holidays=holidays)
+    print(day, "Price", price, "Gap", gap, "Buy", shortfall if buy else 0)
+    if buy:
+        break
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    struct Quote { qc::Date day; const char *eua; };
+    Quote quotes[] = {
+        {{2027, 4, 16}, "83.80"}, {{2027, 4, 23}, "91.00"}, {{2027, 4, 30}, "91.50"}
+    };
+    const int shortfall = 61;
+    for (const auto &[day, quote] : quotes) {
+        auto price = qc::price_in_force(scenario::auctions, day, scenario::calendar).value;
+        auto gap = qc::Eur::from_cents(qc::Eur::parse(quote).cents() - price.cents());
+        bool buy = gap.cents() > 100 || qc::last_week_of_quarter(day, scenario::holidays);
+        std::cout << day << " Price " << price << " Gap " << gap
+                  << " Buy " << (buy ? shortfall : 0) << "\n";
+        if (buy) break;
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-04-16 Price 83.00 Gap 0.80 Buy 0
+2027-04-23 Price 90.00 Gap 1.00 Buy 0
+2027-04-30 Price 90.00 Gap 1.50 Buy 61
+```
+
+#### No look-ahead
+
+Only use plans known that Friday. Later auctions cannot change a past price. Replace the May forecast when the shipment arrives.
+
+## What it means
+
+The EUR 1 gap on 23 April only matches the threshold. On **30 April**, the rule buys **61 at EUR 90** and covers June's minimum. Waiting until 25 June would have cost EUR 87 each in this example, so buying early cost EUR 183 more before fees.
+
+## Variations
+
+- If the gap never exceeds EUR 1, keep checking each week and buy the shortfall on the [last open Friday](/cookbook/last-chance-to-buy).
+- If plans change, [replay the forecast](/reference/batches#holding) using the date you learned of it.
+- If payment takes several days, [allow for clearance](/concepts/price-in-force#pass-the-day-your-payment-clears) before the price changes.
+
+**Next:** [Surrender for the year](/cookbook/annual-surrender)

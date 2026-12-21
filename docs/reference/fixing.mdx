@@ -1,0 +1,121 @@
+---
+title: "fixing"
+description: "Observe a CBAM fixing or auction average through a cutoff date and compare it with a published price."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+Use `fixing` to [track a week as auctions clear](/cookbook/track-the-fixing). For the price payable when funds clear, use [price_in_force](/reference/price-in-force).
+
+<CodeGroup>
+```python Python wrap
+def fixing(
+    auctions: Iterable[Auction | Mapping[str, Any]],
+    period: str | Iterable[str],
+    *,
+    as_of: DateLike | Iterable[DateLike],
+    strict: bool = False,
+    partial: bool = False,
+    published: Iterable[Published] = (),
+    index: Literal["CBAM", "AUCTION"] = "CBAM",
+) -> Fixing | Refused | list[Fixing | Refused]: ...
+```
+
+```cpp C++ wrap
+namespace quant_cbam {
+Fixing fixing(View<Auction> auctions, std::string_view period, Date as_of,
+              bool partial = false, View<Published> published = {},
+              FixingIndex index = FixingIndex::cbam);
+}
+```
+</CodeGroup>
+
+## Parameters
+
+| Name | Python | C++ | Meaning |
+| --- | --- | --- | --- |
+| `auctions` | Iterable of [Auction](/reference/types#auction) or mappings | `View<Auction>` | All relevant ETS1 auctions, including cancellations. Can be empty if you supply a release. |
+| `period` | String or column of strings | `std::string_view` | Day, ISO week, month, quarter, half or year. Examples are `2027-04-07`, `2027-W14`, `2027-04`, `2027Q2`, `2027H1` and `2027`. |
+| `as_of` | [DateLike](/reference/types#datelike) or column | `Date` | Include outcomes and releases through this date. The engine validates later rows too. |
+| `strict` | `bool` | — | In Python, raise on the first refused row. The default keeps each refusal in its original position. |
+| `partial` | `bool` | `bool` | Defaults to false. Set to true to allow an unfinished period. |
+| `published` | Iterable of [Published](/reference/types#published) | `View<Published>` | Defaults to empty. Supply one actual release date and price per published period. |
+| `index` | `"CBAM"` or `"AUCTION"` | `FixingIndex::cbam` or `FixingIndex::auction` | Defaults to CBAM. Only CBAM accepts releases. |
+
+Python pairs periods and cutoffs in input order. A scalar repeats across a column.
+A single query raises on refusal. For auction revisions the latest disclosure
+available on the requested date wins.
+
+## How the average works
+
+**CBAM** resolves a day to its 2026 calendar quarter or, from 2027, its ISO week. The engine weights successful auctions by volume and rounds to cents, rounding half a cent up. A release replaces that result from its publication date. For `2026-W53` the weekly calculation starts on 1 January 2027. A closed week without a successful auction can carry the last successful week's price.
+
+For a weekly observation, `complete` becomes true on Sunday. The engine can detect gaps between auction weeks, but it cannot tell whether you omitted an auction within a week. [Check the auction calendar](/cookbook/data-and-hedge) before relying on the result.
+
+For longer periods, the engine gives each rounded fixing equal weight. In 2026 use whole calendar quarters. From 2027 a week belongs to the period containing its Monday. For example, Q1 2027 includes the week ending 4 April. This average is a [modelling convention](/rulebook#open-points) (open point 7).
+
+With `partial` enabled, a single open week or quarter uses the auctions so far. A longer average skips unavailable fixings and needs at least one complete component. It excludes any running week.
+
+**AUCTION** weights successful auctions directly by volume across the exact dates requested. It uses neither releases nor carries. Both this average and the mean of fixings retain up to four decimal places.
+
+## Returns
+
+A [Fixing](/reference/types#fixing) with the resolved period, price, status and completion flag. A single CBAM fixing keeps the calculated and published cents when available.
+
+## Example
+
+The first week rounds from EUR 90.005 to EUR 90.01. The next three weeks each fix at EUR 80.00. Their equal-weight mean is EUR 82.5025. The direct auction average gives much more weight to the second week.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+rows = [
+    qc.Auction("2027-01-04", "90.00", 1),
+    qc.Auction("2027-01-05", "90.01", 1),
+    qc.Auction("2027-01-11", "80.00", 200),
+    qc.Auction("2027-01-18", "80.00", 1),
+    qc.Auction("2027-01-25", "80.00", 1),
+]
+for index in ("CBAM", "AUCTION"):
+    result = qc.fixing(rows, "2027-01", as_of="2027-01-31", index=index)
+    print(result.period, result.value)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+#include <iomanip>
+#include <iostream>
+namespace qc = quant_cbam;
+
+int main() {
+    const qc::Auction rows[] = {
+        {{2027, 1, 4}, qc::Eur::parse("90.00"), 1},
+        {{2027, 1, 5}, qc::Eur::parse("90.01"), 1},
+        {{2027, 1, 11}, qc::Eur::parse("80.00"), 200},
+        {{2027, 1, 18}, qc::Eur::parse("80.00"), 1},
+        {{2027, 1, 25}, qc::Eur::parse("80.00"), 1},
+    };
+    for (auto index : {qc::FixingIndex::cbam, qc::FixingIndex::auction}) {
+        auto result = qc::fixing(rows, "2027-01", {2027, 1, 31}, false, {}, index);
+        auto units = result.value_micros / 100;
+        std::cout << result.period << " " << units / 10000 << "."
+                  << std::setfill('0') << std::setw(4) << units % 10000 << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-01 82.5025
+2027-01 80.0981
+```
+
+## Raises
+
+- [InvalidInput](/reference/errors#invalidinput) for malformed rows, periods or options, or a release supplied for AUCTION.
+- [MissingAuction](/reference/errors#missingauction) for missing auction results or gaps within the history.
+- [MissingFixing](/reference/errors#missingfixing) when the requested period is incomplete or has no usable observation.
+- [EngineError](/reference/errors#engineerror) for an internal failure or a C++ ABI mismatch.

@@ -1,0 +1,155 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "quantcbam",
+  "description": "Find the weekly CBAM certificate price, the minimum to hold each quarter and the last week to buy. Check how many certificates to surrender, sell back or keep for a later year.",
+  "favicon": {
+    "light": "/favicon.svg",
+    "dark": "/favicon-dark.svg"
+  },
+  "colors": {
+    "primary": "#3a5ecc",
+    "light": "#87a3f8",
+    "dark": "#3a5ecc"
+  },
+  "styling": {
+    "codeblocks": {
+      "theme": {
+        "light": "vitesse-light",
+        "dark": "vitesse-dark"
+      }
+    }
+  },
+  "contextual": {
+    "options": [
+      "copy",
+      "view"
+    ]
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Docs",
+        "groups": [
+          {
+            "group": "Start",
+            "pages": [
+              "index",
+              "quickstart",
+              "quickstart-cpp"
+            ]
+          },
+          {
+            "group": "Concepts",
+            "pages": [
+              "concepts/price-in-force",
+              "concepts/fifty-percent-rule",
+              "concepts/last-week",
+              "glossary"
+            ]
+          },
+          {
+            "group": "Trust",
+            "pages": [
+              "validation",
+              "production",
+              "rulebook",
+              "readings"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "Functions",
+            "pages": [
+              "reference/batches",
+              "reference/price-in-force",
+              "reference/fixing",
+              "reference/required-holding",
+              "reference/last-week-of-quarter",
+              "reference/surrender-due",
+              "reference/repurchase-cap",
+              "reference/holding-split",
+              "reference/split-lots"
+            ]
+          },
+          {
+            "group": "Types",
+            "pages": [
+              "reference/types"
+            ]
+          },
+          {
+            "group": "C++",
+            "pages": [
+              "reference/cpp-conventions",
+              "reference/cpp-build"
+            ]
+          },
+          {
+            "group": "Java and .NET",
+            "pages": [
+              "reference/java-dotnet"
+            ]
+          },
+          {
+            "group": "Errors",
+            "pages": [
+              "reference/errors"
+            ]
+          },
+          {
+            "group": "Stability",
+            "pages": [
+              "reference/stability"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Cookbook",
+        "groups": [
+          {
+            "group": "Recipes",
+            "pages": [
+              "cookbook/index",
+              "cookbook/price-lock",
+              "cookbook/what-the-firm-keeps",
+              "cookbook/track-the-fixing",
+              "cookbook/fixing-calendar",
+              "cookbook/many-clients",
+              "cookbook/data-and-hedge",
+              "cookbook/load-your-data",
+              "cookbook/price-on-a-day",
+              "cookbook/holding-at-quarter-end",
+              "cookbook/last-chance-to-buy",
+              "cookbook/lag-strategy",
+              "cookbook/annual-surrender",
+              "cookbook/selling-certificates-back",
+              "cookbook/whole-year"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg",
+    "href": "/"
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/jndunlap/quantcbam"
+    }
+  },
+  "redirects": [
+    {
+      "source": "/lag-strategy",
+      "destination": "/cookbook/lag-strategy"
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+---
+title: "Cookbook"
+sidebarTitle: "Overview"
+description: "One client's 2027, as the firm that sells it a CBAM price lock sees it: the data, the year's decisions and the recipe for each."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+Each recipe does one job in a CBAM declarant's year, on the same data: a fictional steel importer, "the client", through 2027. Together the recipes are the client's year as the firm that sells it a price lock sees it: each quantity is a notional to hedge, each price a fixing, each date a deadline.
+
+## The scenario
+
+| Import date | Net mass | Import certificates |
+| --- | --- | --- |
+| 1 February 2027 | 60,000 kg | 101 certificates |
+| 1 May 2027 | 10,000 kg | 20 certificates |
+| 1 August 2027 | 5,000 kg | 40 certificates |
+| 1 November 2027 | 8,000 kg | 14 certificates |
+
+Purchases are decided on Fridays, and payments clear the same day. The auctions are illustrative. The holidays are real: the Commission's 2027 list for staff in Brussels, [Commission Decision C/2025/4102](http://data.europa.eu/eli/C/2025/4102/oj), with weekends left out. The texts don't say which of the Commission's lists "working day" follows; the scenario uses Brussels, so it leaves out 23 June, a holiday only in Luxembourg. The client's verified 2027 declaration is 80 certificates, below its 175 import certificates, because the default values overstate its emissions.
+
+Save these as `scenario.py` and `scenario.hpp` next to your program. The recipes import them.
+
+<CodeGroup>
+```python scenario.py
+import quant_cbam as qc
+
+# The importer's 2027 imports: date, net mass in kg, import certificates.
+imports = [
+    qc.Import("2027-02-01", 60_000, 101),
+    qc.Import("2027-05-01", 10_000, 20),
+    qc.Import("2027-08-01", 5_000, 40),
+    qc.Import("2027-11-01", 8_000, 14),
+]
+# EU ETS auctions: date, clearing price in EUR, volume.
+auctions = [
+    qc.Auction("2027-04-06", "80.00", 1000),
+    qc.Auction("2027-04-08", "84.00", 3000),
+    qc.Auction("2027-04-13", "90.00", 2000),
+    qc.Auction("2027-04-20", None, 2000, cancelled=True),
+    qc.Auction("2027-06-15", "86.00", 2000),
+    qc.Auction("2027-06-17", "88.00", 2000),
+    qc.Auction("2027-09-14", "92.00", 2000),
+    qc.Auction("2027-09-16", "94.00", 2000),
+    qc.Auction("2027-12-06", "90.00", 1000),
+    qc.Auction("2027-12-08", "91.00", 1000),
+    qc.Auction("2027-12-13", "92.00", 1000),
+]
+# Commission holidays in 2027 for staff in Brussels, Commission Decision C/2025/4102
+# (OJ C, 24.7.2025): http://data.europa.eu/eli/C/2025/4102/oj
+holidays = [
+    "2027-01-01", "2027-03-25", "2027-03-26", "2027-03-29", "2027-05-06", "2027-05-07",
+    "2027-05-17", "2027-07-21", "2027-11-01", "2027-11-02", "2027-12-23", "2027-12-24",
+    "2027-12-27", "2027-12-28", "2027-12-29", "2027-12-30", "2027-12-31",
+]
+declared = 80  # the verified 2027 declaration, in certificates
+```
+
+```cpp scenario.hpp
+#pragma once
+#include "quant_cbam.hpp"
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace scenario {
+namespace qc = quant_cbam;
+
+// Import date, net mass in kg, import certificates.
+inline const std::vector<qc::Import> imports = {
+    {{2027, 2, 1}, 60'000, 101},
+    {{2027, 5, 1}, 10'000, 20},
+    {{2027, 8, 1}, 5'000, 40},
+    {{2027, 11, 1}, 8'000, 14},
+};
+
+// Auction date, clearing price in EUR, volume.
+inline const std::vector<qc::Auction> auctions = {
+    {{2027, 4, 6}, qc::Eur::parse("80.00"), 1000},
+    {{2027, 4, 8}, qc::Eur::parse("84.00"), 3000},
+    {{2027, 4, 13}, qc::Eur::parse("90.00"), 2000},
+    {{2027, 4, 20}, std::nullopt, 2000, "EU", true},
+    {{2027, 6, 15}, qc::Eur::parse("86.00"), 2000},
+    {{2027, 6, 17}, qc::Eur::parse("88.00"), 2000},
+    {{2027, 9, 14}, qc::Eur::parse("92.00"), 2000},
+    {{2027, 9, 16}, qc::Eur::parse("94.00"), 2000},
+    {{2027, 12, 6}, qc::Eur::parse("90.00"), 1000},
+    {{2027, 12, 8}, qc::Eur::parse("91.00"), 1000},
+    {{2027, 12, 13}, qc::Eur::parse("92.00"), 1000},
+};
+
+// Commission holidays in 2027 for staff in Brussels, Commission Decision C/2025/4102
+// (OJ C, 24.7.2025): http://data.europa.eu/eli/C/2025/4102/oj
+inline const std::vector<qc::Date> holidays = {
+    {2027, 1, 1},   {2027, 3, 25},  {2027, 3, 26},  {2027, 3, 29},  {2027, 5, 6},   {2027, 5, 7},
+    {2027, 5, 17},  {2027, 7, 21},  {2027, 11, 1},  {2027, 11, 2},  {2027, 12, 23}, {2027, 12, 24},
+    {2027, 12, 27}, {2027, 12, 28}, {2027, 12, 29}, {2027, 12, 30}, {2027, 12, 31},
+};
+inline const qc::Calendar calendar{holidays, std::nullopt};
+inline constexpr std::int64_t declared = 80;
+}  // namespace scenario
+```
+</CodeGroup>
+
+## The year's decisions
+
+What the recipes work out for the client, in date order.
+
+| When | Job | Recipe |
+| --- | --- | --- |
+| Before the lock is priced | The hedge's notional, each fixing's source week and the unwind dates | [Size and unwind the hedge](/cookbook/price-lock) |
+| Before the lock is priced | The quote against the fixings, and what the lag, timing and sell-back are worth | [What the firm keeps](/cookbook/what-the-firm-keeps) |
+| During a fixing week | The running average, then the published price against your own | [Track this week's fixing](/cookbook/track-the-fixing) |
+| Before the year starts | Each week's publication, sale and change dates | [The 2027 fixing calendar](/cookbook/fixing-calendar) |
+| Many clients at once | Each client's schedule, and the totals the firm hedges | [Many clients](/cookbook/many-clients) |
+| Before the first decision | Load imports and auctions from your files | [Load your data](/cookbook/load-your-data) |
+| Any purchase day | Price a purchase on the day the payment clears | [Price a purchase](/cookbook/price-on-a-day) |
+| Before each quarter end | Hold 0 on 31 March, 61 on 30 June, 81 on 30 September, 88 on 31 December | [Plan quarter-end holdings](/cookbook/holding-at-quarter-end) |
+| 19 March, 25 June, 24 September, 17 December | The last open Friday to buy before each check: Good Friday and the year-end closure take 26 March and 24 December | [Find your last day to buy](/cookbook/last-chance-to-buy) |
+| Through the year | Buy early or on the last day | [Time purchases with the lag strategy](/cookbook/lag-strategy) |
+| By 30 September 2028 | Surrender 80 certificates for 2027 | [Surrender for the year](/cookbook/annual-surrender) |
+| By 31 October 2028 | Request a refund for the 8 left over | [Sell back the excess](/cookbook/selling-certificates-back) |
+| All of it | The year end to end | [The whole year in one script](/cookbook/whole-year) |
+
+**Next:** [Size and unwind the hedge](/cookbook/price-lock)

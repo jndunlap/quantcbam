@@ -1,0 +1,194 @@
+---
+title: "What the firm keeps"
+description: "Compare a flat CBAM quote with the fixings it replaces, and size what the lag, timing and sell-back are worth to the firm."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+For a firm pricing a CBAM price lock: what the client pays for certainty, and what the client's choices are worth to the firm.
+
+<Info>
+**Scenario:** the client buys 61, 20 and 7 certificates on its last Fridays of June, September and December 2027 and declares 80 ([Overview](/cookbook)). The hedge is sized in [Size and unwind the hedge](/cookbook/price-lock).
+</Info>
+
+## You need
+
+- Save [`scenario.py` or `scenario.hpp`](/cookbook#the-scenario) beside your program.
+- Your own futures prices and spread. This page uses a **hypothetical EUR 89.00 per EUA** for every hedge entry and adds EUR 0.50, for a flat quote of **EUR 89.50 per certificate**. It is not market data.
+
+## Steps
+
+### 1. Compare the quote with the fixings
+
+Price the 88 certificates at the quote and at the fixings. For a hypothetical zero-basis hedge, the futures exit at each fixing.
+
+<CodeGroup>
+```python Python wrap
+from decimal import Decimal
+import quant_cbam as qc
+from scenario import auctions, holidays
+
+entry = Decimal("89.00")  # hypothetical EUA futures price
+quote = entry + Decimal("0.50")
+buys = [("2027-06-25", 61), ("2027-09-24", 20), ("2027-12-17", 7)]
+held = sum(n for day, n in buys)
+cost = sum(n * qc.price(auctions, day, holidays=holidays, typed=True).value
+           for day, n in buys)
+print("Flat", quote, "Total", quote * held)
+print("Fixings", cost, "Difference", quote * held - cost)
+print("Hedge at zero basis", cost - entry * held)
+print("Spread at zero basis", (quote - entry) * held)
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    auto entry = qc::Eur::parse("89.00");  // hypothetical EUA futures price
+    auto quote = entry + qc::Eur::parse("0.50");
+    struct Buy { qc::Date day; std::int64_t count; };
+    Buy buys[] = {{{2027, 6, 25}, 61}, {{2027, 9, 24}, 20}, {{2027, 12, 17}, 7}};
+    std::int64_t held = 0;
+    qc::Eur cost;
+    for (auto [day, n] : buys) {
+        held += n;
+        cost += n * qc::price_in_force(scenario::auctions, day, scenario::calendar).value;
+    }
+    std::cout << "Flat " << quote << " Total " << quote * held << "\n"
+              << "Fixings " << cost << " Difference " << quote * held - cost << "\n"
+              << "Hedge at zero basis " << cost - entry * held << "\n"
+              << "Spread at zero basis " << (quote - entry) * held << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+Flat 89.50 Total 7876.00
+Fixings 7800.50 Difference 75.50
+Hedge at zero basis -31.50
+Spread at zero basis 44.00
+```
+
+### 2. Test an earlier purchase
+
+If the contract lets the firm choose the purchase date, it could cover June's 61 certificates on 30 April instead of 25 June.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import auctions, holidays
+
+june, april = (qc.price(auctions, day, holidays=holidays, typed=True) for day in ("2027-06-25", "2027-04-30"))
+for day, p in (("2027-06-25", june), ("2027-04-30", april)):
+    print(day, p.value, p.status, p.source_week, "x 61 =", p.value * 61)
+print("Buying early costs", (april.value - june.value) * 61)
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    auto june = qc::price_in_force(scenario::auctions, qc::Date{2027, 6, 25}, scenario::calendar);
+    auto april = qc::price_in_force(scenario::auctions, qc::Date{2027, 4, 30}, scenario::calendar);
+    for (auto [day, p] : {std::pair{"2027-06-25", june}, std::pair{"2027-04-30", april}})
+        std::cout << day << " " << p.value << " " << p.status << " " << p.source_week
+                  << " x 61 = " << p.value * 61 << "\n";
+    std::cout << "Buying early costs " << (april.value - june.value) * 61 << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-06-25 87.00 computed 2027-W24 x 61 = 5307.00
+2027-04-30 90.00 carried 2027-W15 x 61 = 5490.00
+Buying early costs 183.00
+```
+
+The 20 April auction was cancelled, so 30 April pays week 15's price, set by the 13 April auction alone.
+
+### 3. Value the sell-back under a stated lot order
+
+With 80 declared, quantcbam's cap lets 8 of the 88 be sold back at the price paid (Reg. Art. 23(3)), by 31 October 2028 ([open point 13](/rulebook#open-points)). The texts don't say which lots a surrender uses first ([open point 15](/rulebook#open-points)), so [`split_lots`](/reference/split-lots) asks you to name the order. Value the refund under both orders it offers.
+
+<CodeGroup>
+```python Python wrap
+from decimal import Decimal
+import quant_cbam as qc
+from scenario import auctions, declared, holidays, imports
+
+buys = [("2027-06-25", 61), ("2027-09-24", 20), ("2027-12-17", 7)]
+lots = [(day, n, qc.price(auctions, day, holidays=holidays, typed=True).value) for day, n in buys]
+refunds = []
+for choice in ("fifo", "cheapest_surrendered"):
+    parts = qc.split_lots(imports, 2027, lots=lots, choice=choice, declared=declared)
+    refund = sum(part.refundable * price for part, (_, _, price) in zip(parts, lots))
+    refunds.append(refund)
+    print(choice, [part.refundable for part in parts], "refund", refund)
+print("Lock total less the lower refund", 88 * Decimal("89.50") - min(refunds))
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+
+#include <algorithm>
+#include <iostream>
+#include <utility>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Lot> lots;
+    for (auto [day, n] : {std::pair{qc::Date{2027, 6, 25}, 61}, std::pair{qc::Date{2027, 9, 24}, 20},
+                          std::pair{qc::Date{2027, 12, 17}, 7}})
+        lots.push_back({day, n, qc::price_in_force(scenario::auctions, day, scenario::calendar).value});
+    std::vector<qc::Eur> refunds;
+    for (auto [name, choice] : {std::pair{"fifo", qc::LotChoice::fifo},
+                                std::pair{"cheapest_surrendered", qc::LotChoice::cheapest_surrendered}}) {
+        auto parts = qc::split_lots(scenario::imports, 2027, lots, choice, scenario::declared);
+        qc::Eur refund;
+        std::cout << name << " [";
+        for (std::size_t i = 0; i < parts.size(); ++i) {
+            refund += parts[i].refundable * *lots[i].price;
+            std::cout << (i ? ", " : "") << parts[i].refundable;
+        }
+        refunds.push_back(refund);
+        std::cout << "] refund " << refund << "\n";
+    }
+    std::cout << "Lock total less the lower refund "
+              << 88 * qc::Eur::parse("89.50") - *std::min_element(refunds.begin(), refunds.end()) << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+fifo [0, 1, 7] refund 726.50
+cheapest_surrendered [0, 8, 0] refund 744.00
+Lock total less the lower refund 7149.50
+```
+
+Under `fifo` the June lot and 19 of September's are surrendered, so 1 September and 7 December certificates come back. Under `cheapest_surrendered` the cheaper June and December lots are surrendered first, and the 8 dearest, from September at EUR 93.00, come back. The two readings differ by EUR 17.50.
+
+## What it means
+
+- **The client pays EUR 75.50 more for certainty:** 88 × EUR 89.50 against EUR 7,800.50 of fixings.
+- **The hedge loses EUR 31.50,** leaving the firm the **EUR 44.00** spread before funding and fees. Futures settlement can differ from the auction average; that fixing basis is the firm's.
+- **The lag:** each fixing is published the Monday [four days before Friday's payment](/concepts/price-in-force#published-next-week), so the firm buys at a known price or waits, up to the holding deadline.
+- **Timing is a choice, not a free edge.** Here, buying June's 61 early costs EUR 183.00 more. Whether a move gains depends on prices not yet known; [test a purchase rule](/cookbook/lag-strategy) only on what was known each day.
+
+<Warning>
+**Credit the sell-back only under a stated rule.** The refund is EUR 726.50 or EUR 744.00, depending on which lots the registry uses ([open point 15](/rulebook#open-points)); the cap of 8 is quantcbam's reading ([open point 13](/rulebook#open-points)). A quote that counts the refund should name the lot order, and credit at most the lower value: the 88 certificates at EUR 89.50 less EUR 726.50 is EUR 7,149.50 for the 80 surrendered. The client must also request it by 31 October 2028 ([Sell back the excess](/cookbook/selling-certificates-back)).
+</Warning>
+
+## Variations
+
+- **Many clients:** the same comparison per client, with the totals the firm hedges ([Many clients](/cookbook/many-clients)).
+- **Your own quote:** change `entry` and the spread; the fixings and quantities don't move.
+
+**Next:** [Track this week's fixing](/cookbook/track-the-fixing)

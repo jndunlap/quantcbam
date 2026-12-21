@@ -1,0 +1,270 @@
+---
+title: "C++ conventions"
+sidebarTitle: "C++ conventions"
+description: "How the C++ API handles money, dates, ownership, threads and errors."
+---
+
+<Badge color="blue" size="inline">C++</Badge>
+
+Include `quant_cbam.hpp` and use `namespace qc = quant_cbam;` for the examples. See [build and link](/reference/cpp-build) for compiler and library settings.
+
+## Money in euros
+
+`qc::Eur` stores exact cents. `qc::Eur::parse("80.00")` and `qc::Eur::from_cents(8000)` give the same amount.
+
+```cpp
+constexpr Eur() noexcept = default;
+static constexpr Eur from_cents(std::int64_t cents) noexcept;
+static Eur parse(std::string_view text);
+constexpr std::int64_t cents() const noexcept;
+constexpr double to_double() const noexcept;
+std::string str() const;
+```
+
+The default is zero. `parse` accepts unsigned decimal text and allows trailing zeros beyond two places. A sign, exponent, fraction of a cent or oversized amount throws [InvalidInput](/reference/errors#invalidinput). `from_cents` accepts signed amounts. An [auction price](/reference/types#auction) must be positive. Use `to_double()` only when rounding is acceptable.
+
+`str()` and `std::ostream &operator<<(std::ostream &os, Eur e)` print two decimal places. The six comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`) are `constexpr` and `noexcept`. They take two `Eur` values and return `bool`.
+
+`+`, `-`, unary `-` and `*` by a whole number (with `+=`, `-=` and `*=`) are exact, so `price * 61` is the cost of 61 certificates to the cent. A result past `int64` cents throws `std::overflow_error` instead of wrapping. There is no division, because it would round.
+
+### Money in the C header
+
+When calling `quant_cbam.h` directly, use the unit in each field name. One cent is 10,000 micros.
+
+| C field | Unit | EUR 83.05 |
+| --- | --- | --- |
+| `ets_auction.price_micros` and `ets_published.price_micros` | Whole cents expressed in millionths of a euro | `83050000` |
+| `ets_certificate_price.value_micros` and `ets_fixing_result.value_micros` | Millionths of a euro | `83050000` |
+| `ets_fixing_result.computed_cents` and `published_cents` | Whole cents, or `-1` when absent | `8305` |
+
+A fixing can have four decimal places. Preserve its micros until you need a rounded amount. A zero auction price means no clearing price. A lot with no price uses `-1` in `price_micros`.
+
+The C `platform[8]` field takes up to seven bytes plus a zero terminator. Both bindings encode longer labels as `~` followed by six characters from a 36-bit FNV-1a hash. Use distinct short labels when preparing C rows directly.
+
+## Dates and calendars
+
+Pass the [day your payment clears](/concepts/price-in-force#pass-the-day-your-payment-clears) when pricing a certificate. `qc::Date::parse("2027-04-14")` checks the date. `qc::Date{2027, 4, 14}` and `from_ymd(20270414)` only set the fields; every function checks them before calling the engine.
+
+```cpp
+static Date parse(std::string_view text);
+static constexpr Date from_ymd(std::int32_t ymd) noexcept;
+constexpr std::int32_t ymd() const noexcept;
+constexpr bool valid() const noexcept;
+std::string str() const;
+```
+
+`parse` throws [InvalidInput](/reference/errors#invalidinput) unless the text is a real `YYYY-MM-DD` date in years 1000–9999. Use `valid()` to check a date constructed from numbers. `ymd()` packs the fields as `YYYYMMDD` and returns zero for fields outside the packing range. A packed number can still be an invalid date. Every function refuses one with [InvalidInput](/reference/errors#invalidinput) that names it as a date, such as `as_of must be a real day from 1000-01-01 to 9999-12-31; got 2027-13-01`, and for a row of a list also its table, row and column.
+
+`str()` and `std::ostream &operator<<(std::ostream &os, const Date &d)` print ISO dates. In C++17 the six comparisons are `constexpr` and `noexcept`. They take two `const Date &` arguments and return `bool`. C++20 adds these declarations.
+
+```cpp
+constexpr Date() noexcept = default;
+constexpr Date(int y, int m, int d) noexcept;
+constexpr Date(std::chrono::year_month_day d) noexcept;
+constexpr operator std::chrono::year_month_day() const noexcept;
+friend constexpr auto operator<=>(const Date &, const Date &) = default;
+```
+
+[`qc::Calendar`](/reference/types#dates-and-calendars) defaults to no holidays and treats the weeks containing 25 December and 1 January as auction-free. Set `no_auction_weeks` to an empty vector to remove both defaults.
+
+## Price status
+
+[`qc::CertificatePrice::status`](/reference/types#certificateprice) is a `qc::PriceStatus` enum with underlying type `std::int32_t`.
+
+| Value | Code | Meaning |
+| --- | --- | --- |
+| `computed` | 1 | Calculated from that week's auctions |
+| `carried` | 3 | Reused an earlier week's price |
+| `reconstructed` | 6 | Used auctions from 2026 |
+
+`const char *qc::to_string(PriceStatus s) noexcept` returns the name above or `"unknown"` for an unrecognized value. `std::ostream &operator<<(std::ostream &os, PriceStatus s)` prints the same text.
+
+## Who owns returned objects
+
+C callers release an opaque handle once with `ets_prepared_free`. A null handle succeeds. The library rejects unknown and released handles with `ETS_E_INVALID_INPUT`. It never reuses a handle. On 32-bit systems, `ets_prepare`, `ets_history` and `ets_disclosures` can issue 16,777,215 handles in total per library instance. Further requests return `ETS_E_INTERNAL`.
+
+You own each result. The three [result types](/reference/types) contain their own values. They remain valid after the inputs go out of scope.
+
+`qc::View<T>` borrows contiguous rows. Keep the storage alive and unchanged while using the view. Pass a braced list directly to a call. A view saved from a temporary list would outlive its rows.
+
+<Accordion title="View constructors and accessors">
+```cpp
+constexpr View() noexcept = default;
+constexpr View(const T *data, std::size_t size) noexcept;
+template <class A>
+View(const std::vector<T, A> &v) noexcept;
+template <std::size_t N>
+constexpr View(const std::array<T, N> &a) noexcept;
+template <std::size_t N>
+constexpr View(const T (&a)[N]) noexcept;
+constexpr View(const std::initializer_list<T> &l) noexcept;
+// C++20 span overloads
+template <std::size_t E>
+constexpr View(std::span<const T, E> s) noexcept;
+template <std::size_t E>
+constexpr View(std::span<T, E> s) noexcept;
+
+// C++17 and later
+constexpr const T *data() const noexcept;
+constexpr std::size_t size() const noexcept;
+constexpr bool empty() const noexcept;
+constexpr const T *begin() const noexcept;
+constexpr const T *end() const noexcept;
+constexpr const T &operator[](std::size_t i) const noexcept;
+```
+
+A default view has a null pointer and zero rows. Indexing is unchecked. Use an index below `size()`.
+</Accordion>
+
+## Reuse rows
+
+For repeated calls, build `qc::AuctionHistory` or `qc::Obligation` once. Both own their converted rows. The default constructors start empty. `reserve` sets capacity without adding rows. A pointer from `data()` can become invalid when the storage grows.
+
+```cpp
+// qc::AuctionHistory
+AuctionHistory() = default;
+explicit AuctionHistory(View<Auction> auctions);
+void push_back(const Auction &a);
+void reserve(std::size_t n);
+std::size_t size() const noexcept;
+const ets_auction *data() const noexcept;
+
+// qc::Obligation
+Obligation() = default;
+explicit Obligation(View<Import> imports);
+void push_back(const Import &m);
+void reserve(std::size_t n);
+std::size_t size() const noexcept;
+const ets_import *data() const noexcept;
+```
+
+Converting an auction or import with an invalid date throws [InvalidInput](/reference/errors#invalidinput). Conversion also checks auction prices and labels. The calculation checks volumes, import counts and relationships between rows.
+
+<CodeGroup>
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+#include <iostream>
+
+namespace qc = quant_cbam;
+
+int main() {
+    qc::AuctionHistory auctions;
+    auctions.reserve(2);
+    auctions.push_back({qc::Date::parse("2027-04-06"), qc::Eur::parse("80.00"), 1000});
+    auctions.push_back({qc::Date::from_ymd(20270408), qc::Eur::from_cents(8400), 3000});
+    for (int day : {14, 19}) {
+        auto price = qc::price_in_force(auctions, qc::Date{2027, 4, day});
+        std::cout << price.value << " " << qc::to_string(price.status) << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+83.00 computed
+83.00 computed
+```
+
+## Many questions in one call
+
+For a [lot split](/reference/holding-split), a kind 6 `ets_query` takes the outstanding `quantity` and the number already sold back in that purchase year in `repurchased`. The scalar C equivalent is `ets_holding_split_with_repurchases`. The original `ets_holding_split` assumes zero earlier returns.
+
+`qc::batch(queries, observations, auctions = {}, calendar = {})` answers many queries over the same tables, converting the input once. It takes `ets_query` rows and returns a `std::vector<ets_answer>` in query order. Both structs come from `quant_cbam.h`. If the call fails, it throws an [exception](#errors) and returns no answers. For a failed query, `detail("batch_index")` gives its position from zero. For a bad shared row, check the table and row. For repeated scalar calls, [reuse the converted rows](#reuse-rows).
+
+`qc::batch_rows` takes the same arguments and returns one `qc::Row<ets_answer>` a query. A refused query does not stop the others. Its row is false: `error()` gives the error to inspect, the same one `qc::batch` throws for it with `detail("batch_index")` its position, and `value()` throws it with its class. Only a problem with the call or a shared table throws. `Prepared` has `batch_rows` and per-row versions of its arrays: `price_rows`, `last_week_rows`, `surrender_rows`, `repurchase_rows` and `split_rows`.
+
+## Thread safety
+
+Calls can run concurrently. The engine keeps the last error per thread and the header copies the details into the exception. Keep shared inputs read-only during calls.
+
+## Errors
+
+The library leaves the host's Rust panic hook in place. The default hook can print the location of an internal fault to standard error. `ets_last_error()` reports the panic message when available. The caught payload has no file or line number.
+
+Catch [`qc::Error`](/reference/errors#quantcbamerror) for calculation errors. Catch `std::overflow_error` separately for [money arithmetic](#money-in-euros). [`qc::InputError`](/reference/errors#inputerror) covers [`InvalidInput`](/reference/errors#invalidinput), [`MissingAuction`](/reference/errors#missingauction) and [`MissingFixing`](/reference/errors#missingfixing). Let [`EngineError`](/reference/errors#engineerror) propagate for diagnosis. Use the [accessors](/reference/errors#exception-accessors) to identify the field or week.
+
+<CodeGroup>
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> rows = {{qc::Date{2027, 3, 2}, qc::Eur::parse("70.00"), 1000}};
+    try {
+        (void)qc::price_in_force(rows, qc::Date{2027, 3, 23});
+    } catch (const qc::MissingFixing &error) {
+        std::cout << "no price: " << error.reason().value_or("") << "\n";
+    } catch (const qc::MissingAuction &error) {
+        std::cout << "add the auctions of " << error.detail("week").value_or("") << "\n";
+    } catch (const qc::InvalidInput &error) {
+        std::cout << "fix " << error.table().value_or("") << " row "
+                  << error.row().value_or(-1) << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+add the auctions of 2027-W11
+```
+
+## Reading a CSV
+
+Read auctions from a CSV, with prices kept as text. Pass every ETS1 platform and no ETS2 auctions. Run the program with `auctions.csv` as its first argument. With no argument, it uses the two rows from the [data recipe](/cookbook/load-your-data).
+
+```cpp
+#include "quant_cbam.hpp"
+
+#include <fstream>
+#include <iostream>
+#include <optional>
+#include <sstream>
+#include <string>
+
+namespace qc = quant_cbam;
+
+qc::AuctionHistory read_auctions(std::istream &file) {
+    std::string line;
+    std::getline(file, line);  // the header row
+    qc::AuctionHistory auctions;
+    while (std::getline(file, line)) {
+        std::istringstream cells(line);
+        std::string date, price, volume;
+        std::getline(cells, date, ',');
+        std::getline(cells, price, ',');
+        std::getline(cells, volume, ',');
+        std::optional<qc::Eur> clearing_price;  // empty: not held yet
+        if (!price.empty())
+            clearing_price = qc::Eur::parse(price);
+        auctions.push_back({qc::Date::parse(date), clearing_price, std::stoll(volume)});
+    }
+    return auctions;
+}
+
+int main(int argc, char **argv) {
+    std::istringstream sample(R"(date,clearing_price,volume
+2027-04-06,80.00,1000
+2027-04-08,84.00,3000
+)");
+    std::ifstream file;
+    if (argc > 1) {
+        file.open(argv[1]);
+        if (!file) {
+            std::cerr << "Cannot read " << argv[1] << "\n";
+            return 1;
+        }
+    }
+    auto auctions = argc > 1 ? read_auctions(file) : read_auctions(sample);
+    std::cout << qc::price_in_force(auctions, qc::Date{2027, 4, 14}).value << "\n";
+}
+```
+
+```text Output
+83.00
+```
+
+This example expects three unquoted fields per line. `std::stoll` can throw `std::invalid_argument` or `std::out_of_range` for a missing or oversized volume. Date and price parsing can throw [InvalidInput](/reference/errors#invalidinput). See [price_in_force](/reference/price-in-force#raises) for calculation errors.

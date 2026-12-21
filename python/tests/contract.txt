@@ -1,0 +1,90 @@
+python/pyproject.toml 0.1.0
+engine/Cargo.toml 0.1.0
+C declarations fc015d13c01c5de8f8700a77d0a52ba29d4fd667cc04aaa1a7f27132aaaf394a
+Auction(date, clearing_price, volume, auction='EU', *, cancelled=False, known_on=None)
+Auction fields date, clearing_price, volume, auction, cancelled, known_on
+CertificatePrice(value, status, week, week_start, source_week, source_week_start, published_on, on_sale_from, on_sale_until, next_change, mode='live')
+CertificatePrice fields value, status, week, week_start, source_week, source_week_start, published_on, on_sale_from, on_sale_until, next_change, mode
+EngineError(QuantCbamError) code=201
+Fixing(period, value, status, complete, carried_from, computed_cents, published_cents)
+Fixing fields period, value, status, complete, carried_from, computed_cents, published_cents
+Fixing.difference_cents
+HoldingSplit(surrendered, refundable, at_risk, surrender_by, sell_back_by, at_risk_until, cancelled_on)
+HoldingSplit fields surrendered, refundable, at_risk, surrender_by, sell_back_by, at_risk_until, cancelled_on
+Import(date, mass_kg, certificates, *, known_on=None)
+Import fields date, mass_kg, certificates, known_on
+InputError(QuantCbamError) code=0
+InvalidInput(InputError) code=1
+MissingAuction(InputError) code=2
+MissingFixing(InputError) code=3
+Obligation(imports=())
+Obligation fields imports
+Prepared(imports=(), *, forecast=(), auctions=(), holidays=(), no_auction_weeks=None, as_if=False)
+Prepared.append(self, imports=(), *, forecast=())
+Prepared.holding(self, as_of, *, explain=False)
+Prepared.holding_array(self, as_of)
+Prepared.last_week(self, as_of, *, fill_lag=0, explain=False, strict=False)
+Prepared.last_week_array(self, as_of, *, fill_lag=0, strict=False)
+Prepared.order_valid(self, placed_on, fill_on, *, explain=False, strict=False)
+Prepared.price(self, as_of, *, explain=False, strict=False, typed=False)
+Prepared.price_array(self, as_of, *, strict=False)
+Prepared.repurchase(self, purchase_year, *, purchased, as_of, repurchased=0, explain=False, strict=False)
+Prepared.repurchase_array(self, purchase_year, *, purchased, as_of, repurchased=0, strict=False)
+Prepared.split(self, import_year, *, quantity, purchased_on, declared=None, repurchased=0, as_of=None, explain=False, strict=False)
+Prepared.split_array(self, import_year, *, quantity, purchased_on, declared=None, repurchased=0, as_of=None, strict=False)
+Prepared.surrender(self, import_year, *, declared=None, as_of=None, explain=False, strict=False)
+Prepared.surrender_array(self, import_year, *, declared=None, as_of=None, strict=False)
+Prepared.working_day(self, day, n, *, strict=False)
+Published(period, price, published_on)
+Published fields period, price, published_on
+QuantCbamError(Exception) code=0
+Refused(error)
+Refused fields error
+Refused.detail
+Refused.kind
+Refused.message
+Refused.reason
+SurrenderDue(certificates, deadline, liable, declared)
+SurrenderDue fields certificates, deadline, liable, declared
+SurrenderDue.estimated
+SurrenderDue.quantity
+fixing(auctions, period, *, as_of, strict=False, partial=False, published=(), index='CBAM')
+holding(imports, as_of, *, forecast=(), explain=False, supplied=False, as_array=False)
+holding_array(imports, as_of, *, forecast=())
+holding_split(obligation, year, *, quantity, bought, declared=None, repurchased=0)
+last_week(as_of, *, holidays=(), fill_lag=0, explain=False, strict=False, as_array=False)
+last_week_array(as_of, *, holidays=(), fill_lag=0, strict=False)
+last_week_of_quarter(as_of, *, holidays=(), fill_lag=0)
+order_valid(placed_on, fill_on, *, holidays=(), as_if=False, explain=False, strict=False)
+prepare(imports=(), *, forecast=(), auctions=(), holidays=(), no_auction_weeks=None, as_if=False, by=None, key=None, events=None, withdrawals=None)
+prepare(events=...)(base, by, key)
+prepare(events=...).account(self, as_of, *, import_year, vintage, account_id=None, strict=False)
+prepare(events=...).accounts
+prepare(events=...).append(self, imports=(), *, forecast=(), events=(), withdrawals=())
+prepare(events=...).for_account(self, account_id=None)
+prepare(events=...).holding(self, as_of, *, account_id=None, balance=None, explain=False, strict=False)
+prepare(events=...).holding_all(self, as_of, *, explain=False)
+prepare(events=...).holding_array(self, as_of, *, account_id=None)
+prepare(events=...).last_week(self, as_of, **options)
+prepare(events=...).order_valid(self, placed_on, fill_on, **options)
+prepare(events=...).price(self, as_of, **options)
+prepare(events=...).repurchase(self, purchase_year, *, account_id=None, **options)
+prepare(events=...).split(self, import_year, *, account_id=None, **options)
+prepare(events=...).surrender(self, import_year, *, account_id=None, **options)
+prepare(events=...).working_day(self, day, n, **options)
+price(auctions, as_of, *, holidays=(), no_auction_weeks=None, as_if=False, explain=False, strict=False, typed=False, as_array=False)
+price_array(auctions, as_of, *, holidays=(), no_auction_weeks=None, as_if=False, strict=False)
+price_in_force(auctions, as_of, *, holidays=(), no_auction_weeks=None, as_if=False)
+repurchase(imports, purchase_year, *, purchased, as_of, repurchased=0, explain=False, strict=False, as_array=False)
+repurchase_array(imports, purchase_year, *, purchased, as_of, repurchased=0, strict=False)
+repurchase_cap(obligation, year, *, bought, repurchased=0, as_of)
+required_holding(obligation, as_of)
+schema(function)
+serialize(value)
+split(imports, import_year, *, quantity, purchased_on, declared=None, repurchased=0, as_of=None, explain=False, strict=False, as_array=False)
+split_array(imports, import_year, *, quantity, purchased_on, declared=None, repurchased=0, as_of=None, strict=False)
+split_lots(obligation, year, *, lots, choice, declared=None)
+surrender(imports, import_year, *, declared=None, as_of=None, explain=False, strict=False, as_array=False)
+surrender_array(imports, import_year, *, declared=None, as_of=None, strict=False)
+surrender_due(obligation, year, *, declared=None)
+working_day(day, n, *, holidays=(), strict=False)

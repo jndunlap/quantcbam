@@ -1,0 +1,122 @@
+---
+title: "split_lots"
+description: "Split several lots at once: one obligation and one sell-back cap per purchase year, with the choice of lots named."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+
+Calculate how many certificates from each lot go to surrender, qualify for sell-back or remain at risk. All lots cover one import year and share one sell-back cap per purchase year.
+
+<CodeGroup>
+```python Python wrap
+def split_lots(
+    obligation: Obligation | Iterable[Import | Mapping[str, Any]],
+    year: SupportsIndex,
+    *,
+    lots: Iterable[Sequence[Any] | Mapping[str, Any]],
+    choice: str,
+    declared: SupportsIndex | None = None,
+) -> list[HoldingSplit]: ...
+```
+
+```cpp C++ wrap
+namespace quant_cbam {
+enum class LotChoice { fifo, cheapest_surrendered };
+struct Lot { Date bought; std::int64_t quantity = 0; std::optional<Eur> price = std::nullopt; };
+std::vector<HoldingSplit> split_lots(View<Import> imports, int year, View<Lot> lots, LotChoice choice,
+                                     std::optional<std::int64_t> declared = std::nullopt);
+std::vector<HoldingSplit> split_lots(const Obligation &obligation, int year, View<Lot> lots,
+                                     LotChoice choice, std::optional<std::int64_t> declared = std::nullopt);
+}
+```
+</CodeGroup>
+
+## Parameters
+
+| Name | Python type | C++ type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `obligation` | [Obligation](/reference/types#obligation), or an iterable of [Import](/reference/types#import) or mappings | `View<Import>` or `const Obligation &` | required | As for [holding_split](/reference/holding-split). Include the import and purchase years. |
+| `year` | `int` | `int` | required | The import year, 2027 through 9997. |
+| `lots` | `(bought, quantity)` or `(bought, quantity, price)` tuples, or mappings with those keys | `View<Lot>` | required | Each lot's purchase date (1 January of `year` (1 February in 2027) through 30 September of the next year), certificates and, optionally, the EUR price paid per certificate in whole cents. |
+| `choice` | `"fifo"` or `"cheapest_surrendered"` | `LotChoice` | required | Which lots are used first. There is no default. |
+| `declared` | `int` or `None` | `std::optional<std::int64_t>` | `None` / `std::nullopt` | The verified amount, as for [surrender_due](/reference/surrender-due). |
+
+## The choice of lots
+
+Choose a lot order for the calculation. The registry’s order remains [open point 15](/rulebook#open-points).
+
+| Choice | Surrendered first | Of the rest, sold back first |
+| --- | --- | --- |
+| `fifo` | the oldest | the oldest |
+| `cheapest_surrendered` | the cheapest | the dearest |
+
+A sell-back repays the original purchase price of each returned certificate ([Article 23(3)](https://eur-lex.europa.eu/eli/reg/2023/956/2025-10-20/eng)). `cheapest_surrendered` needs a price for every lot. `fifo` needs none. Ties go to the earlier purchase, then to the lot given first.
+
+## Returns
+
+One [HoldingSplit](/reference/types#holdingsplit) per lot, in the order given. The amount due for `year` is surrendered across the lots in the first order. Each purchase year's [cap](/reference/repurchase-cap), checked on 31 October of the year after import, is refunded across that year's lots in the second order. The rest of each lot is at risk until its own `at_risk_until`, and is cancelled on its own `cancelled_on`, two years after it was bought. With one lot, the answer is `holding_split`'s.
+
+## Example
+
+10 certificates are due for 2027. Lots bought in 2027 have a cap of 5. A lot bought in 2028, a year with no imports, has a cap of 0.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+imports = [qc.Import("2027-02-01", 60_000, 10)]
+lots = [("2027-03-01", 12, "80.00"), ("2027-06-01", 6, "70.00"), ("2028-02-01", 4, "90.00")]
+for choice in ("fifo", "cheapest_surrendered"):
+    parts = qc.split_lots(imports, 2027, lots=lots, choice=choice)
+    print(choice, [(p.surrendered, p.refundable, p.at_risk) for p in parts])
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Import> imports = {{qc::Date{2027, 2, 1}, 60'000, 10}};
+    std::vector<qc::Lot> lots = {{qc::Date{2027, 3, 1}, 12, qc::Eur::parse("80.00")},
+                                 {qc::Date{2027, 6, 1}, 6, qc::Eur::parse("70.00")},
+                                 {qc::Date{2028, 2, 1}, 4, qc::Eur::parse("90.00")}};
+    for (auto [name, choice] : {std::pair{"fifo", qc::LotChoice::fifo},
+                                std::pair{"cheapest_surrendered", qc::LotChoice::cheapest_surrendered}}) {
+        std::cout << name << " [";
+        const char *sep = "";
+        for (const auto &p : qc::split_lots(imports, 2027, lots, choice)) {
+            std::cout << sep << "(" << p.surrendered << ", " << p.refundable << ", " << p.at_risk << ")";
+            sep = ", ";
+        }
+        std::cout << "]\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+fifo [(10, 2, 0), (0, 3, 3), (0, 0, 4)]
+cheapest_surrendered [(4, 5, 3), (6, 0, 0), (0, 0, 4)]
+```
+
+Under `fifo` the March lot covers the 10 due. The 2027 cap of 5 goes to its 2 left over, then to 3 of the June lot. Under `cheapest_surrendered` the June lot at EUR 70 is surrendered first, and the cap goes to the March lot at EUR 80. In both, the 2028 lot is at risk: its year has no cap.
+
+## Raises
+
+- [InvalidInput](/reference/errors#invalidinput) for an unknown `choice`, invalid imports, year or declaration, or a bad lot. Check the purchase window, quantity and price. With `cheapest_surrendered`, every lot needs a price. For a bad field, check the row and column in the error details.
+- [InputError](/reference/errors#inputerror) for an unfamiliar input error code from a newer library.
+- [EngineError](/reference/errors#engineerror) for an internal failure or a C++ ABI mismatch.
+
+In Python, omitting the required `choice` argument raises `TypeError` before the calculation starts.
+
+## See also
+
+- [holding_split](/reference/holding-split) follows a single lot.
+- [repurchase_cap](/reference/repurchase-cap) gives the remaining cap for a purchase year.
+- [What the firm keeps](/cookbook/what-the-firm-keeps) shows how the lots affect a price lock.

@@ -1,0 +1,493 @@
+---
+title: "price_in_force"
+description: "Find the weekly CBAM certificate price in force on a day, before fees."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+The certificate price in force on a day, from the auctions you pass, before fees.
+
+Python uses [`qc.price`](/reference/batches#price). Pass `typed=True` for the `CertificatePrice` shown here. The default returns just the EUR amount. The older Python name `price_in_force` raises `DeprecationWarning`. C++ keeps `qc::price_in_force`.
+
+<CodeGroup>
+```python Python wrap
+def price(
+    auctions: Iterable[Auction | Mapping[str, Any]],
+    as_of: DateLike,
+    *,
+    holidays: Iterable[DateLike] = (),
+    no_auction_weeks: Iterable[DateLike] | None = None,
+    as_if: bool = False,
+    typed: Literal[True],
+) -> CertificatePrice: ...
+```
+
+```cpp C++ wrap
+namespace quant_cbam {
+CertificatePrice price_in_force(View<Auction> auctions, Date as_of,
+                                const Calendar &calendar = {});
+CertificatePrice price_in_force(const AuctionHistory &auctions, Date as_of,
+                                const Calendar &calendar = {});
+}
+```
+</CodeGroup>
+
+## Parameters
+
+| Name | Python type | C++ type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `auctions` | iterable of [Auction](/reference/types#auction) or mappings | `View<Auction>` or `const AuctionHistory &` | required | [All ETS1 auctions](/concepts/price-in-force#which-auctions-to-pass), every platform, any order; no ETS2. Clearing prices in EUR per allowance, as text or `Decimal`. |
+| `as_of` | [DateLike](/reference/types#datelike): a `date`, `datetime`, `Timestamp`, NumPy `datetime64` or `"YYYY-MM-DD"` text | `Date` | required | The day you expect your payment to clear. Live weekly prices cover 5 January 2027 through 9998. |
+| `holidays` | iterable of DateLike | `Calendar::holidays` | `()`, none | Commission holidays. None are assumed. |
+| `as_if` | `bool` | `Calendar::as_if` | `False` | Apply weekly pricing hypothetically on the original dates. |
+| `no_auction_weeks` | iterable of DateLike, or `None` | `Calendar::no_auction_weeks`, a `std::optional` | `None` / `std::nullopt` | One date in each week with no auctions scheduled. The default is the weeks of 25 December and 1 January; any list replaces both, even `[]`. |
+
+In C++ the two calendar parameters are fields of one `qc::Calendar`. Use `qc::AuctionHistory` to convert the auction rows once and reuse them for many dates.
+
+For 2026 emissions, use the [price for the quarter of import](/rulebook#weekly-price) even if you buy in 2027.
+
+<Warning>
+Sales open on **1 February 2027** (Reg. Art. 20). From then on, the purchase date is the day the platform receives your full payment in cleared funds. Sending the money doesn't lock in the price.
+
+You cannot change a request once you submit it. If payment clears on or after the day the price changes, the platform cancels the request and returns your money.
+
+[Commission Delegated Regulation C(2026) 8367](/rulebook#date-of-purchase), Arts. 1(4), 2(3) and 13(1). Adopted 25 November 2026.
+</Warning>
+
+## Returns
+
+A [CertificatePrice](/reference/types#certificateprice): `value` in EUR per certificate, `status` (`computed`, `carried` or `reconstructed`), the pricing `week` and the `source_week` whose auctions set it.
+
+`published_on` is the scheduled Commission publication for `week`, even for a carried price. `on_sale_from` and `on_sale_until` are inclusive. Supply Commission holidays through the following week. The calendar cannot confirm an actual release.
+
+`next_change` is the first day of the next applicable weekly quote. Supply holidays through that day. A gap can follow `on_sale_until`. The quoted amount or auction source can stay the same. Use [order_valid](/reference/batches#order_valid) to test a payment.
+
+Under [Articles 20 and 21](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A02023R0956-20251020), sales open on 1 February 2027. Earlier quotes remain available for analysis. A quote expiring before opening has no sale dates. `qc.price(..., explain=True)` returns the same dates as ISO strings or `None`.
+
+## Historical weekly replay
+
+Pass `as_if=True` or set `calendar.as_if = true` in C++. This applies the weekly
+formula to whole Monday–Sunday weeks, even before 2027. Publication and payment
+dates are hypothetical. The typed quote and price explanation say `mode="as_if"`.
+Value-only calls return the same units as live calls.
+
+Supply all auctions from the first week you want to use. There is no earlier seed.
+The default pauses still follow Christmas and New Year on the supplied dates.
+Use `no_auction_weeks` for a different calendar. Unexplained gaps still fail.
+Replay leaves observed fixings and account rules unchanged.
+
+## Example
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+auctions = [
+    qc.Auction("2027-04-06", "80.00", 1000),
+    qc.Auction("2027-04-08", "84.00", 3000),
+]
+price = qc.price(auctions, "2027-04-14", typed=True)
+print(price.value, price.status, price.week, price.source_week)
+print(price.published_on, price.on_sale_from, price.on_sale_until)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> auctions = {
+        {qc::Date{2027, 4, 6}, qc::Eur::parse("80.00"), 1000},
+        {qc::Date{2027, 4, 8}, qc::Eur::parse("84.00"), 3000},
+    };
+    auto price = qc::price_in_force(auctions, qc::Date{2027, 4, 14});
+    std::cout << price.value << " " << price.status << " " << price.week << " "
+              << price.source_week << "\n";
+    if (price.on_sale_from && price.on_sale_until)
+        std::cout << price.published_on << " " << *price.on_sale_from << " " << *price.on_sale_until << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+83.00 computed 2027-W14 2027-W14
+2027-04-12 2027-04-13 2027-04-19
+```
+
+**EUR 83** on 14 April. EUR 84 gets triple the weight of EUR 80.
+
+<Accordion title="How to pass auctions">
+
+Python accepts `Decimal` prices and `date` objects. In C++, use `qc::Eur` and `qc::Date`.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+from datetime import date
+from decimal import Decimal
+
+rows = [qc.Auction("2027-04-06", Decimal("80.00"), 1000)]
+print(qc.price(rows, date(2027, 4, 14), typed=True).value)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> rows = {
+        {qc::Date{2027, 4, 6}, qc::Eur::from_cents(8000), 1000},
+    };
+    std::cout << qc::price_in_force(rows, qc::Date{2027, 4, 14}).value << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+80.00
+```
+
+The auction rows can arrive in reverse date order. Python accepts a generator, so you can convert each row as you read it.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+sales = [("2027-04-08", "84.00"), ("2027-04-06", "80.00")]
+rows = (qc.Auction(day, amount, 1000) for day, amount in sales)
+print(qc.price(rows, "2027-04-14", typed=True).value)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<std::pair<std::string, std::string>> sales = {
+        {"2027-04-08", "84.00"},
+        {"2027-04-06", "80.00"},
+    };
+    qc::AuctionHistory rows;
+    for (const auto &[day, amount] : sales)
+        rows.push_back({qc::Date::parse(day), qc::Eur::parse(amount), 1000});
+    std::cout << qc::price_in_force(rows, qc::Date{2027, 4, 14}).value << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+82.00
+```
+
+A CSV row can supply the date, price and volume as text. Keep the price as decimal text until you build the auction.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+from csv import DictReader
+
+lines = ["date,clearing_price,volume", "2027-04-06,80.00,1000"]
+print(qc.price(DictReader(lines), "2027-04-14", typed=True).value)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<std::string> lines = {"date,clearing_price,volume", "2027-04-06,80.00,1000"};
+    std::vector<qc::Auction> rows;
+    for (std::size_t i = 1; i < lines.size(); ++i) {  // skip the header row
+        std::istringstream cells(lines[i]);
+        std::string date, price, volume;
+        std::getline(cells, date, ',');
+        std::getline(cells, price, ',');
+        std::getline(cells, volume, ',');
+        rows.push_back({qc::Date::parse(date), qc::Eur::parse(price), std::stoll(volume)});
+    }
+    std::cout << qc::price_in_force(rows, qc::Date{2027, 4, 14}).value << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+80.00
+```
+
+</Accordion>
+
+<Accordion title="Which auctions count?">
+
+Adding the 22 April auction leaves the 14 April price unchanged.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+rows = [qc.Auction("2027-04-06", "80.00", 1000)]
+later = qc.Auction("2027-04-22", "99.00", 1000)
+price = qc.price(rows, "2027-04-14", typed=True)
+print(price == qc.price(rows + [later], "2027-04-14", typed=True))
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> rows = {{qc::Date{2027, 4, 6}, qc::Eur::parse("80.00"), 1000}};
+    qc::Auction later{qc::Date{2027, 4, 22}, qc::Eur::parse("99.00"), 1000};
+    auto price = qc::price_in_force(rows, qc::Date{2027, 4, 14});
+
+    rows.push_back(later);
+    auto again = qc::price_in_force(rows, qc::Date{2027, 4, 14});
+    bool same = price.value == again.value && price.status == again.status &&
+                price.week == again.week && price.source_week == again.source_week;
+    std::cout << (same ? "True" : "False") << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+True
+```
+
+The function also ignores pending auctions in the week of `as_of`, even on earlier days that week.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+rows = [
+    qc.Auction("2027-04-06", "80.00", 1000),
+    qc.Auction("2027-04-14", None, 1000),
+]
+print(qc.price(rows, "2027-04-14", typed=True).week)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <optional>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> rows = {
+        {qc::Date{2027, 4, 6}, qc::Eur::parse("80.00"), 1000},
+        {qc::Date{2027, 4, 14}, std::nullopt, 1000},
+    };
+    std::cout << qc::price_in_force(rows, qc::Date{2027, 4, 14}).week << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-W14
+```
+
+</Accordion>
+
+<Accordion title="Where did the carried price come from?">
+
+With no auctions in the weeks of 27 December and 3 January, the price carries over from the week of 20 December.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+rows = [qc.Auction("2027-12-21", "70.00", 1000)]
+closed = ["2027-12-27", "2028-01-03"]
+price = qc.price(
+    rows, "2028-01-12", no_auction_weeks=closed, typed=True
+)
+print(price.status, price.week_start, price.source_week_start)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> rows = {{qc::Date{2027, 12, 21}, qc::Eur::parse("70.00"), 1000}};
+    qc::Calendar calendar;
+    calendar.no_auction_weeks = std::vector<qc::Date>{{2027, 12, 27}, {2028, 1, 3}};
+    auto price = qc::price_in_force(rows, qc::Date{2028, 1, 12}, calendar);
+    std::cout << price.status << " " << price.week_start << " " << price.source_week_start
+              << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+carried 2028-01-03 2027-12-20
+```
+
+An empty `no_auction_weeks` list removes the default year-end exceptions. The missing week now raises `MissingAuction`.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+rows = [qc.Auction("2027-12-21", "70.00", 1000)]
+qc.price(rows, "2028-01-05", no_auction_weeks=[], typed=True)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> rows = {{qc::Date{2027, 12, 21}, qc::Eur::parse("70.00"), 1000}};
+    qc::Calendar calendar;
+    calendar.no_auction_weeks = std::vector<qc::Date>{};
+    try {
+        (void)qc::price_in_force(rows, qc::Date{2028, 1, 5}, calendar);
+    } catch (const qc::Error &error) {
+        std::cout << "quant_cbam." << error.kind() << ": " << error.what() << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+quant_cbam.MissingAuction: No auction is given for 2027-W52 ...
+```
+
+The message is cut here. It goes on to name the fix in your language, so C++ prints a different last sentence: `Calendar::no_auction_weeks` where Python says `no_auction_weeks=[...]`.
+
+In this example, quantcbam reconstructs the first weekly price of 2027 from a December auction.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+rows = [qc.Auction("2026-12-14", "85.00", 1000)]
+price = qc.price(rows, "2027-01-05", typed=True)
+print(price.week_start, price.source_week_start)
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> rows = {{qc::Date{2026, 12, 14}, qc::Eur::parse("85.00"), 1000}};
+    auto price = qc::price_in_force(rows, qc::Date{2027, 1, 5});
+    std::cout << price.week_start << " " << price.source_week_start << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-01-01 2026-12-14
+```
+
+</Accordion>
+
+## Edge cases
+
+When there's no price, or the rules shift it:
+
+- **Before 5 January 2027** there is no weekly price: `MissingFixing` with reason `before_weekly_pricing`. 2026 is priced per quarter.
+- **A date after 9998** is outside the price calendar: `InvalidInput`.
+- **A Monday holiday** can keep the previous price on sale longer, and year-end holidays can leave a day with no price ([checked example](/cookbook/price-on-a-day#holidays)).
+- **The weeks of 25 December and 1 January** default to auction-free. Priced auctions you supply for those weeks still count. If the week has no auctions, the last available price carries over ([example](#example), "Where did the carried price come from?").
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+
+auctions = [qc.Auction("2027-04-06", "80.00", 1000)]
+try:
+    qc.price(auctions, "2026-12-30", typed=True)
+except qc.MissingFixing as error:
+    print("2026-12-30", error.detail["reason"])
+try:
+    qc.price(auctions, "9999-01-05", typed=True)
+except qc.InvalidInput as error:
+    print("9999-01-05", error.detail["kind"])
+```
+
+```cpp C++ wrap
+#include "quant_cbam.hpp"
+
+#include <iostream>
+#include <vector>
+
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> auctions = {{qc::Date{2027, 4, 6}, qc::Eur::parse("80.00"), 1000}};
+    try {
+        (void)qc::price_in_force(auctions, qc::Date{2026, 12, 30});
+    } catch (const qc::MissingFixing &error) {
+        std::cout << "2026-12-30 " << error.reason().value_or("") << "\n";
+    }
+    try {
+        (void)qc::price_in_force(auctions, qc::Date{9999, 1, 5});
+    } catch (const qc::InvalidInput &error) {
+        std::cout << "9999-01-05 " << error.kind() << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2026-12-30 before_weekly_pricing
+9999-01-05 InvalidInput
+```
+
+## Raises
+
+- **[InvalidInput](/reference/errors#invalidinput)**: a date that isn't a real day, or `as_of` after 9998; a float price or a fraction of a cent; two same-day auctions with the same label; `holidays` given a single date instead of a list.
+- **[MissingAuction](/reference/errors#missingauction)** names a missing week in `detail["week"]`. If an earlier auction lacks a price and was not marked cancelled, `detail["row"]` identifies it instead.
+- **[MissingFixing](/reference/errors#missingfixing)** means the function cannot find a price. Check `detail["reason"]` for a date before 5 January 2027, a holiday gap or too little auction history.
+- **[InputError](/reference/errors#inputerror)**: an input error from a newer native library that has no class of its own here (code 1 to 99).
+- **[EngineError](/reference/errors#engineerror)**: an internal fault, or in C++ a native library with the wrong ABI version. Report it.
+
+## See also
+
+- [fixing](/reference/fixing) for an observed period or a published price.
+- [The price in force](/concepts/price-in-force): the rule, with the price window.
+- [Price a purchase](/cookbook/price-on-a-day): worked cases.

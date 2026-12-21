@@ -1,0 +1,128 @@
+---
+title: "Auction data and hedge size"
+description: "Check a week's auction data, compare a 61-certificate purchase with an EUA futures lot and measure the difference between the two prices."
+---
+
+<Badge color="gray" size="inline">Python</Badge> <Badge color="blue" size="inline">C++</Badge>
+
+The steel client in [Size and unwind the hedge](/cookbook/price-lock) needs **61 certificates** in June. The desk models one EUA of exposure per certificate. What can it trade, and how closely will the futures price match the auction average?
+
+## You need
+
+Save [`scenario.py` or `scenario.hpp`](/cookbook#the-scenario) beside your program. The example uses two fictional auctions and a hypothetical futures exit price. For a live calculation, use the auction files below and the desk's own execution prices.
+
+## 1. Match auction results to the calendar
+
+Start with the [EEX EU ETS1 auction calendar](https://www.eex.com/en/markets/environmentals/eu-ets1-eu-ets2-auctions/eu-ets1-auctions). Check each scheduled auction against the [EEX primary market auction report](https://www.eex.com/en/market-data/market-data-hub/environmentals/eex-eua-primary-auction-spot-download) or the relevant platform's results file.
+
+- Include the common and opt-out platforms. Exclude ETS2. [Article 5 and recital 2](https://eur-lex.europa.eu/eli/reg_impl/2025/2548/oj/eng) specify which auctions count and how to weight them.
+- For each [Auction](/reference/types#auction), record the date, clearing price in EUR per allowance and volume in allowances. Give auctions on the same date distinct labels. Use the actual auctioned volume for the weight.
+- Keep cancellations in the file with a blank price, positive scheduled volume and `cancelled=True`. They carry no weight. A missing result alone is no evidence of cancellation.
+
+## 2. Check when the week closes
+
+[fixing](/reference/fixing) includes results through `as_of`. With `partial=True`, the first successful auction gives a running average. Even after Thursday's last auction the week stays open through Saturday. On Sunday the same price becomes complete.
+
+<CodeGroup>
+```python Python wrap
+import quant_cbam as qc
+from scenario import auctions
+
+rows = [a for a in auctions if a.date.isocalendar()[:2] == (2027, 24)]
+for day in ("2027-06-16", "2027-06-17", "2027-06-20"):
+    week = qc.fixing(rows, "2027-W24", as_of=day, partial=True)
+    print(day, week.status, week.complete, week.value)
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <iostream>
+#include <vector>
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> rows;
+    for (const auto &a : scenario::auctions) {
+        if (a.date >= qc::Date{2027, 6, 14} && a.date <= qc::Date{2027, 6, 20})
+            rows.push_back(a);
+    }
+    for (int d : {16, 17, 20}) {
+        qc::Date day{2027, 6, d};
+        auto week = qc::fixing(rows, "2027-W24", day, true);
+        std::cout << day << " " << week.status << " "
+                  << (week.complete ? "True" : "False") << " "
+                  << qc::Eur::from_cents(week.computed_cents.value()) << "\n";
+    }
+}
+```
+</CodeGroup>
+
+```text Output wrap
+2027-06-16 partial False 86.00
+2027-06-17 partial False 87.00
+2027-06-20 computed True 87.00
+```
+
+**`complete` tells you the week ended.** The code cannot detect an auction you left out of that week. It can flag an unpriced row through the cutoff or a missing week between rows. Check the file against the calendar before using the result. If an entire week had no successful auctions, include earlier history for a [carry](/reference/fixing#how-the-average-works).
+
+## 3. Convert the notional to whole lots
+
+[ICE Endex EUA Futures](https://www.ice.com/products/197/EUA-Futures) trade in lots of **1,000 EUAs**, equivalent to 1,000 tonnes of CO₂e. The exchange lists December, quarterly, August and monthly contracts. Check the [expiry table](https://www.ice.com/products/197/EUA-Futures/expiry) against your unwind dates. For example, Jun27 trades through 28 June 2027, after both illustrative auctions on 15 and 17 June.
+
+The target is 61 ÷ 1,000 = **0.061 lots**. The minimum futures trade is one lot.
+
+| Rounding rule | Whole lots | Exposure after rounding |
+| --- | ---: | --- |
+| Nearest lot | 0 | 61 EUAs unhedged |
+| Round up | 1 | 939 EUAs above the target |
+
+If the desk groups [several clients](/cookbook/many-clients), add exposures for the same source week and contract month before rounding. Keep each client's certificate obligation separate.
+
+## 4. Measure the fixing basis
+
+Here **basis** means the desk's average futures exit price minus the volume-weighted auction price. Use the same auction dates and weights for both. Suppose the desk exits at an average EUR 87.25 per EUA.
+
+`fixing` takes auction data and optional published prices. It has no `basis` parameter. Calculate the spread separately. `difference_cents` compares a [published price with the calculation](/cookbook/track-the-fixing), so it measures a different gap.
+
+<CodeGroup>
+```python Python wrap
+from decimal import Decimal
+import quant_cbam as qc
+from scenario import auctions, imports
+
+rows = [a for a in auctions if a.date.isocalendar()[:2] == (2027, 24)]
+week = qc.fixing(rows, "2027-W24", as_of="2027-06-20")
+target = qc.holding(imports, "2027-06-30", supplied=True)
+basis = Decimal("87.25") - week.value
+print("EUR per EUA", basis)
+print("EUR on", target, "EUAs", basis * target)
+```
+
+```cpp C++ wrap
+#include "scenario.hpp"
+#include <iostream>
+#include <vector>
+namespace qc = quant_cbam;
+
+int main() {
+    std::vector<qc::Auction> rows;
+    for (const auto &a : scenario::auctions) {
+        if (a.date >= qc::Date{2027, 6, 14} && a.date <= qc::Date{2027, 6, 20})
+            rows.push_back(a);
+    }
+    auto week = qc::fixing(rows, "2027-W24", {2027, 6, 20});
+    auto target = qc::required_holding(scenario::imports, {2027, 6, 30});
+    auto average = qc::Eur::from_cents(week.computed_cents.value());
+    auto basis = qc::Eur::parse("87.25") - average;
+    std::cout << "EUR per EUA " << basis << "\n"
+              << "EUR on " << target << " EUAs " << basis * target << "\n";
+}
+```
+</CodeGroup>
+
+```text Output wrap
+EUR per EUA 0.25
+EUR on 61 EUAs 15.25
+```
+
+For a long hedge, a higher exit price adds **EUR 15.25** to the [zero-basis example](/cookbook/what-the-firm-keeps) if the desk allocates exactly 61 EUAs to this client. If rounding leaves the client unhedged, there is no futures gain or loss to allocate.

@@ -1,0 +1,20 @@
+# Distinct states of each fixing model run that must find no error.
+# Written by scripts/check-fixing.sh --write. A change here means the model or its bounds changed.
+FixingByStart	41501
+FixingInForce	256
+FixingInForceCases	256
+FixingInForceCasesAsIf	64
+FixingInForceCasesRoll	256
+FixingInForceRoll	256
+FixingInForceUntilNext	256
+FixingLastWeek	1024
+FixingOptions	48403
+FixingPeriodEnd	48403
+FixingQuarterEnd	62388
+FixingQuarterEnd2027	21564
+FixingTiming	128
+FixingWeeklyOnly	48403
+FixingX6	3542
+FixingYearEnd	69109
+IceCalendar	1492
+RuleVersions	10957

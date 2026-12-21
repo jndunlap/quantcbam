@@ -1,0 +1,263 @@
+---
+title: "Rulebook"
+description: "How quantcbam reads Regulation (EU) 2023/956 and its implementing acts: the certificate price, the 50% holding, surrender, sell-back and cancellation, and the points the text leaves open."
+---
+
+The rules quantcbam applies, quoted from the texts, with its reading where a text leaves a point open. The texts:
+
+| Abbreviation | Act | Version |
+| --- | --- | --- |
+| [Reg.](#sources) | Regulation (EU) 2023/956 | Consolidated 20 October 2025 |
+| [IR](#sources) | Commission Implementing Regulation (EU) 2025/2548 | Original |
+| [DR](#sources) | Commission Delegated Regulation (EU) 2023/2830 | Original |
+| [C(2026) 8367](#sources) | Commission Delegated Regulation C(2026) 8367 | Adopted 25 November 2026; applies from 1 February 2027 |
+
+<Warning>
+Texts as read on 17 December 2026. This page explains how quantcbam reads them; it is not legal advice.
+</Warning>
+
+The last week to buy is a convention, not a rule ([details](/concepts/last-week)).
+
+## Rules at a glance
+
+- [Weekly price](#weekly-price): from 2027, each calendar week's EU ETS auctions set one price; 2026 is priced per quarter.
+- [Which auctions](#which-auctions): the texts set which auctions count.
+- [Weighting and rounding](#weighting-and-rounding): a volume-weighted average, rounded to the cent.
+- [Publication and days on sale](#publication-and-days-on-sale): published the next week's first working day, on sale the working day after through the first working day of the week after.
+- [Date of purchase](#date-of-purchase): from 1 February 2027, you pay the price in force on the day your funds clear.
+- [A week with no auctions](#a-week-with-no-auctions): it takes the last price set.
+- [The 50% holding](#holding-at-quarter-end): at each quarter end from 2027, hold certificates for half the year's embedded emissions so far.
+- [Threshold and first-quarter delay](#threshold-and-first-quarter-delay): liable above 50,000 kg a year, from the end of the quarter after crossing it.
+- [Surrender](#surrender): by 30 September, for last year's declared emissions.
+- [Sell-back](#sell-back): by 31 October, excess certificates at the price paid, up to a cap.
+- [Cancellation](#cancellation): on 1 November, certificates bought the year before last are cancelled.
+
+## The certificate price
+
+### Weekly price
+
+From 2027 the price is the average of each calendar week's EU ETS auction [clearing prices](/glossary#clearing-price), not futures (Reg. Art. 21(1); IR Art. 5(1)). In 2026 it is set per quarter (Reg. Art. 21(1a); IR Art. 1(1)). Certificates for 2026 emissions use the 2026 price of the quarter of import, even when bought in 2027 (Reg. Art. 21(1a); IR Art. 1(6)). Platform sales open on 1 February 2027 (Reg. Art. 20).
+
+quantcbam: weekly prices from 5 January 2027; January's are modelled, not on sale. None for 2026 emissions ([2026 check](#check-against-the-published-2026-prices)).
+
+<Accordion title="Text: Reg. Art. 21(1); IR Arts. 1(6) and 5(1), recital 4">
+Reg. Art. 21(1): "the average of the closing prices of EU ETS allowances on the auction platform, in accordance with the procedures laid down in Delegated Regulation (EU) 2023/2830, for each calendar week."
+
+IR Art. 5(1): "From 1 January 2027, the Commission shall calculate the price of CBAM certificates every calendar week".
+
+IR recital 4: "the auction clearing price which corresponds to the price that successful bidders pay for each EU ETS allowance upon closure of the bidding window".
+
+IR Art. 1(6): the quarterly price applies to certificates "that correspond to the embedded emissions declared ... in respect of the year 2026 for the quarter of importation".
+</Accordion>
+
+### Which auctions
+
+The texts set which auctions count (IR Art. 5(2); IR recital 2).
+
+| Auctions | Count? |
+| --- | --- |
+| Common platform, with Poland's and Northern Ireland's, and Germany's opt-out platform | Yes |
+| Aviation allowances | Yes: same bidding windows since 2025 (DR Art. 8(1)) |
+| Union funds; Iceland, Liechtenstein, Norway | Yes |
+| ETS2 (buildings, road transport, additional sectors) | No |
+| Cancelled | No; the volume is spread over the next four auctions on the same platform (DR Art. 7(9)) |
+
+quantcbam: counts every uncancelled auction you pass (open point 8).
+
+<Accordion title="Text: IR Art. 5(2) and recital 2">
+IR Art. 5(2): "The auction clearing prices of all allowances auctioned pursuant to Articles 10 and 11 of Delegated Regulation (EU) 2023/2830 on the common auction platform ... and on the opt-out auction platforms ... since the last calculation shall be taken into account. However, auctions which have been cancelled shall not be taken into account".
+
+IR recital 2: "by all auctioneers, thus including the Union funds and third countries".
+</Accordion>
+
+### Weighting and rounding
+
+The volume-weighted average is rounded to the nearest cent (IR Art. 5(3) and 5(4)).
+
+quantcbam: rounds once (open point 1).
+
+<Accordion title="Text: IR Art. 5(3) and (4)">
+IR Art. 5(3): each auction clearing price is "weighted by the volume of the auctioned allowances".
+
+IR Art. 5(4): the price "shall be calculated in euro and rounded up or down to the nearest cent."
+</Accordion>
+
+### Publication and days on sale
+
+The price is published on the next week's first working day (IR Art. 8(1)) and applies from the following working day to the first working day of the week after (Reg. Art. 21(2)): without holidays, Tuesday to Monday.
+
+quantcbam: working days exclude the Commission holidays you pass ([examples](/concepts/price-in-force#published-next-week)). The texts don't say which of the Commission's holiday lists applies; each year's list is a Commission decision in the Official Journal, such as [C/2025/4102](http://data.europa.eu/eli/C/2025/4102/oj) for 2027.
+
+<Accordion title="Text: Reg. Art. 21(2); IR Art. 8(1)">
+IR Art. 8(1): the price is published "on the first working day ... of the calendar week which follows the relevant auctions."
+
+Reg. Art. 21(2): "That price shall apply from the first working day following that of its publication to the first working day of the following calendar week."
+</Accordion>
+
+### Date of purchase
+
+From 1 February 2027, you pay the price in force on the date of purchase: the day the platform receives your full payment in cleared funds (C(2026) 8367 Art. 1(4)). If the funds clear on or after the day the price changes, the request is cancelled and the money returned (C(2026) 8367 Art. 13(1)). A request can't be changed once entered (C(2026) 8367 Art. 2(3)). See the [adopted text, page 20](https://data.consilium.europa.eu/doc/document/ST-16474-2026-INIT/en/pdf#page=20).
+
+quantcbam: pass the expected clearing day as `as_of` ([details](/concepts/price-in-force#pass-the-day-your-payment-clears)).
+
+### A week with no auctions
+
+A week with no scheduled auctions takes the price of the last week that had them (Reg. Art. 21(1), second subparagraph).
+
+quantcbam: marks it `carried`, or `reconstructed` from 2026 auctions ([details](/concepts/price-in-force#carried-and-reconstructed)).
+
+<Accordion title="Text: Reg. Art. 21(1); DR Art. 8(2)">
+Reg. Art. 21(1), second subparagraph: "For those calendar weeks in which no auctions are scheduled on the auction platform, the price of CBAM certificates shall be the average of the closing prices of EU ETS allowances of the last week in which auctions on the auction platform took place."
+
+DR Art. 8(2): "No auctions shall be held in the two weeks over Christmas and New Year of each year."
+</Accordion>
+
+## Holding at quarter end
+
+### The 50% holding
+
+From 2027, once the [threshold](#threshold-and-first-quarter-delay) applies, a [CBAM declarant](/glossary#cbam-declarant) must hold certificates at each quarter end for at least 50% of the embedded emissions in goods imported since 1 January (Reg. Art. 22(2)). Each import's [certificates](/glossary#import-certificates) use default values without the mark-up, or last year's surrendered certificates for goods that match last year's declaration by CN code and country of origin, adjusted for free allocation either way (Reg. Art. 22(2) and Art. 31).
+
+quantcbam: you supply each import's certificates as a whole number; it can't check the basis. Half a certificate rounds up ([open point 12](#open-points)).
+
+<Accordion title="Text: Reg. Art. 22(2)">
+Reg. Art. 22(2): "From 2027, the authorised CBAM declarant shall ensure that the number of CBAM certificates on its account in the CBAM registry at the end of each quarter corresponds to at least 50 % of the embedded emissions in all goods it has imported since the beginning of the calendar year determined by reference to either of the following: (a) default values in accordance with the methods set out in Annex IV without the mark-up as referred to in point 4.1 of that Annex; or (b) the number of CBAM certificates surrendered in accordance with paragraph 1 for the calendar year preceding the year of the surrender, provided that the customs declaration for the import of goods refers to the same goods by CN code and countries of origin as the CBAM declaration submitted in the calendar year preceding the current year. For the purpose of this paragraph, the adjustment for free allocation referred to in Article 31 shall be taken into account."
+</Accordion>
+
+### Threshold and first-quarter delay
+
+Imports above 50,000 kg net mass a calendar year are liable (Reg. Art. 2a). The holding is first due at the end of the quarter after you cross it (Reg. Art. 22(2a)). Electricity and hydrogen have no threshold (Reg. Art. 2a(4)).
+
+quantcbam: the delay applies again each year, so 31 March is always zero ([open point 16](#open-points)). Electricity and hydrogen are not modelled.
+
+<Accordion title="Text: Reg. Art. 22(2a)">
+Reg. Art. 22(2a): "The authorised CBAM declarant shall comply with the obligation laid down in paragraph 2 by the end of the quarter following that in which the single mass-based threshold is exceeded."
+</Accordion>
+
+## After the year
+
+### Surrender
+
+By 30 September of each year, a CBAM declarant surrenders certificates for the embedded emissions it declared and had verified for the year before, from 2027 for 2026 (Reg. Art. 22(1)). Nothing is due when the year's mass is 50,000 kg or less (Reg. Art. 2a). If the declaration is wrong or missing, the competent authority sets the number (Reg. Art. 19(5)).
+
+quantcbam: `surrender_due` uses `declared` if you pass it; otherwise the year's import certificates. They can be low, because they leave out the default values' mark-up (Reg. Art. 22(2)(a)), which a declaration on default values includes. The deadline isn't moved off a weekend: for 2027 it is Saturday 30 September 2028 ([details](/concepts/fifty-percent-rule#after-the-year)).
+
+<Accordion title="Text: Reg. Arts. 19(5) and 22(1)">
+Reg. Art. 22(1): "By 30 September of each year, and for the first time in 2027 for the year 2026, the authorised CBAM declarant shall surrender via the CBAM registry a number of CBAM certificates that corresponds to the embedded emissions declared in accordance with Article 6(2), point (c), and verified in accordance with Article 8, for the calendar year preceding the surrender."
+
+Reg. Art. 19(5): "Where the competent authority concludes that the declared number of CBAM certificates to be surrendered is incorrect, or that no CBAM declaration has been submitted in accordance with Article 6, it shall determine the number of CBAM certificates which should have been surrendered by the authorised CBAM declarant, taking into account the information submitted by the Commission."
+</Accordion>
+
+### Sell-back
+
+After surrender, a declarant can ask the Member State to buy back excess certificates still on its account, by 31 October of a year in which it surrendered (Reg. Art. 23(1)), at the price paid (Reg. Art. 23(3)). The number is limited to what it had to buy under the 50% rule in the year of purchase (Reg. Art. 23(2)), or all of them if it bought expecting to cross the threshold and didn't (Reg. Art. 23(2), second subparagraph). Certificates bought in 2027 for 2026 emissions can be sold back only in 2027 (Reg. Art. 23(2a)). None can be sold back after [cancellation](#cancellation).
+
+[repurchase_cap](/reference/repurchase-cap) calculates the cap on `as_of` without checking the request window. `holding_split` checks the purchase year’s cap on 31 October of the year after import ([open points 13, 14 and 17](#open-points)).
+
+<Accordion title="Text: Reg. Art. 23">
+Reg. Art. 23(1): "Where an authorised CBAM declarant so requests, the Member State where that authorised CBAM declarant is established shall repurchase the excess CBAM certificates remaining on the account of the declarant in the CBAM registry after the certificates have been surrendered in accordance with Article 22. ... The authorised CBAM declarant shall submit the repurchase request by 31 October of each year during which CBAM certificates were surrendered."
+
+Reg. Art. 23(2): "The number of CBAM certificates subject to repurchase as referred to in paragraph 1 shall be limited to the total number of CBAM certificates that the authorised CBAM declarant had an obligation to purchase pursuant to Article 22(2) during the calendar year of the purchase of the CBAM certificates."
+
+Reg. Art. 23(2), second subparagraph: "Where an authorised CBAM declarant who has been purchasing CBAM certificates in a calendar year on the basis of an expectation of exceeding the single mass-based threshold does not exceed such a threshold, all those CBAM certificates shall be repurchased upon request of the authorised CBAM declarant pursuant to paragraph 1 of this Article."
+
+Reg. Art. 23(2a): "By way of derogation from paragraph 2, CBAM certificates purchased in 2027 in respect of the embedded emissions for the year 2026 may only be repurchased in 2027."
+
+Reg. Art. 23(3): "The repurchase price for each CBAM certificate shall be the price paid by the authorised CBAM declarant for that certificate at the time of purchase."
+</Accordion>
+
+### Cancellation
+
+On 1 November of each year, the Commission cancels the certificates bought in the year before the previous one that are still on the account, without compensation (Reg. Art. 24(1)). Certificates for 2026 emissions are cancelled on 1 November 2027 (Reg. Art. 24(2)).
+
+quantcbam: `holding_split` splits a purchase into the parts surrendered, refundable and at risk, with each last day ([open points 15 and 17](#open-points)).
+
+<Accordion title="Text: Reg. Art. 24">
+Reg. Art. 24(1): "On 1 November of each year, the Commission shall cancel any CBAM certificates that were purchased during the year before the previous calendar year and that remained in the account of an authorised CBAM declarant in the CBAM registry. Those CBAM certificates shall be cancelled without any compensation."
+
+Reg. Art. 24(2): "By way of derogation from paragraph 1, on 1 November 2027, the Commission shall cancel any CBAM certificates purchased in respect of the embedded emissions for the year 2026. Those CBAM certificates shall be cancelled without any compensation."
+</Accordion>
+
+## How quantcbam applies the text
+
+### A week missing from your data
+
+quantcbam never carries a stale price: a week the price depends on that is missing from your data raises `MissingAuction`, and a history that starts too late raises `MissingFixing` ([details](/concepts/price-in-force#which-auctions-to-pass)).
+
+### Calendar week
+
+Undefined in the texts, so quantcbam uses the ISO 8601 week. Auctions run Monday to Friday, so another week start would change labels, never prices.
+
+## Open points
+
+These questions require a choice of interpretation. Each is numbered as in [Readings of open law](/readings), with the alternative and what it would change, for your compliance team to sign off. Answers name the readings they depend on in `readings`.
+
+| ID | The question | quantcbam's reading | What you do |
+| --- | --- | --- | --- |
+| R-1 | Which way does half a cent round? | Half up | Nothing |
+| R-2 | Is a week of only cancelled auctions one with none "scheduled" (Reg. Art. 21(1))? | Yes | Pass `cancelled=True` |
+| R-3 | What is the first weekly price? | 2026-W53, cut to 1–3 January 2027, `reconstructed` from the last 2026 week with auctions, not an official price | Check `status` |
+| R-4 | Which auctions are "since the last calculation" (IR Art. 5(2))? | Those dated in the week (differs only for late results) | Nothing |
+| R-5 | One platform, unweighted (Reg. Art. 21(1)), or weighted with opt-out platforms (IR Art. 5)? | The IR: only it matches the [published prices](#check-against-the-published-2026-prices) | Pass every platform |
+| R-6 | What if holidays leave a week with no working day? | Sale ends that Sunday. Until the next: `MissingFixing` (`holidays`) | Wait ([reasons](/concepts/price-in-force#days-with-no-price-on-sale)) |
+| R-7 | Is a quarterly or monthly average of weekly prices defined? | No | Average yourself |
+| R-8 | Can ETS2 auctions on the common platform be told apart? | No | Leave them out |
+| R-9 | When is a private data feed complete? | Every week passed is complete | Never pass a week cut short |
+| R-10 | Do the pricing texts require a record of the calculation (Reg. Art. 21(2); IR Arts. 4 and 8)? | No | Keep your own |
+| R-11 | On 30 September, is the holding checked before or after last year's surrender? | Before: certificates surrendered in Q3 still count, if they would have counted had they been kept | [Check your registry](/concepts/fifty-percent-rule#what-counts-as-held) |
+| R-12 | How is a fractional holding requirement rounded? | Half a certificate rounds up | Nothing |
+| R-13 | What did a declarant "have an obligation to purchase" in a year (Reg. Art. 23(2))? | The year-end holding requirement. Zero for a year first over the threshold in October to December, whose first check falls in the next year (Reg. Art. 22(2a)) | Don't count on a sell-back above it |
+| R-14 | Which imports set the cap for a purchase year? | The imports of that same year, dated on or before the request date | Nothing |
+| R-15 | Which certificates does a surrender use first? | The text doesn't say. `holding_split` treats the one lot you pass as used first. [`split_lots`](/reference/split-lots) takes several lots and makes you name the order: `fifo` or `cheapest_surrendered` | Name the order with `split_lots`, and state it in any quote that counts a sell-back ([example](/cookbook/what-the-firm-keeps#3-value-the-sell-back-under-a-stated-lot-order)) |
+| R-16 | Does the first-quarter delay (Reg. Art. 22(2a)) start again each year, so a declarant liable last year holds nothing on 31 March? | Yes: mass is counted per calendar year (Reg. Art. 2a(1)). Of the readings, this requires the least | If the delay applies once, hold 50% on 31 March from the second liable year. `required_holding` has no switch |
+| R-17 | For [2027 imports covered by a 2028 purchase](/reference/holding-split#buying-the-following-year), is there another sell-back window in 2029 (Reg. Art. 23(1))? | `holding_split` checks the 2028 cap only on 31 October 2028, the year after import. | Don’t assume a second window. Moving `sell_back_by` to 31 October 2029, the year after purchase, could move certificates from `at_risk` to `refundable` if the cap rises. |
+| R-18 | Is each new weekly quote a cutoff for an order even at the same amount (C(2026) 8367 Art. 13(1))? | Yes | Check `order_valid` |
+| R-19 | Which week is the last to buy in a quarter? | A convention: weekly decisions seven days apart, not a rule | Use your own schedule if it differs |
+| R-20 | Is the free-allocation adjustment taken before or after halving (Reg. Art. 22(2))? | Before halving and rounding up | Nothing |
+| R-21 | Does the holding base include the default values' mark-up (Reg. Art. 22(2)(a))? | No; an estimated surrender leaves it out too | Pass `declared` for the surrender |
+| R-22 | Are purchases in an exempt year made in expectation of crossing (Reg. Art. 23(2))? | Yes: all can be sold back once the year closes | Nothing |
+| R-23 | Does a nil surrender open a sell-back; are 2026 certificates separate (Reg. Art. 23(2a))? | Yes, and yes | Nothing |
+| R-24 | Is exactly 50 t liable (Reg. Art. 2a(1))? | No: liability starts above 50,000 kg | Nothing |
+| R-25 | Do certificates held from earlier years count toward the holding? | Yes | Check your registry |
+| R-26 | With a payment lag, when is a weekly decision's order placed (C(2026) 8367 Art. 13(1))? | On its first valid day: the decision day, or the first later working day whose payment stays in the same sale window | Pass `fill_lag` to `last_week` |
+
+## Check against the published 2026 prices
+
+quantcbam's rule reproduces the Commission's 2026 prices from the European Energy Exchange (EEX) 2026 auction report, downloaded 17 December 2026. No other reading of which auctions count does.
+
+<Accordion title="The 2026 prices, and the readings that miss them">
+<Tabs>
+  <Tab title="The rule">
+    | Quarter | Auctions | Allowances | Average before rounding | Engine | Published |
+    | --- | ---: | ---: | ---: | ---: | ---: |
+    | 2026 Q1 | 54 | 119,928,500 | 75.364077 | 75.36 | 75.36 |
+    | 2026 Q2 | 53 | 123,871,000 | 75.276574 | 75.28 | 75.28 |
+    | 2026 Q3 | 59 | 123,869,500 | 82.318475 | 82.32 | 82.32 |
+  </Tab>
+  <Tab title="Other readings (none matches)">
+    | Auctions counted | Q1 | Q2 | Q3 |
+    | --- | ---: | ---: | ---: |
+    | Common platform "EU" only | 75.23 | 75.21 | 82.27 |
+    | Common with Poland and Northern Ireland, no Germany | 75.29 | 75.20 | 82.29 |
+    | "EU" and Germany, no Poland | 75.32 | 75.30 | 82.31 |
+    | All platforms, simple average | 75.47 | 75.31 | 82.18 |
+  </Tab>
+</Tabs>
+</Accordion>
+
+[EEX's terms](https://www.eex.com/en/disclaimer) (read 17 December 2026) do not allow the report to be redistributed.
+
+## Sources
+
+| Text | Source |
+| --- | --- |
+| Reg. | [EUR-Lex](https://eur-lex.europa.eu/eli/reg/2023/956/2025-10-20/eng) |
+| IR | [EUR-Lex](https://eur-lex.europa.eu/eli/reg_impl/2025/2548/oj/eng) |
+| DR | [EUR-Lex](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32023R2830) |
+| C(2026) 8367 | [Council register](https://data.consilium.europa.eu/doc/document/ST-16474-2026-INIT/en/pdf) |
+| Commission holidays 2027 and 2028 | [C/2025/4102](http://data.europa.eu/eli/C/2025/4102/oj) and [C/2026/3802](http://data.europa.eu/eli/C/2026/3802/oj), Official Journal C series |
+| Published prices | [Commission](https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism/price-cbam-certificates_en) |
+
+The library's [reference notes](https://github.com/jndunlap/quantcbam/tree/main/engine/reference) quote the passages these rules rely on.
+
+**Previous:** [Validation](/validation) · **Next:** [Snapshots and batches](/reference/batches)
