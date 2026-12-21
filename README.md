@@ -95,14 +95,15 @@ updates the totals automatically.
 
 ## Install
 
-Python 3.9 or later, from PyPI. Wheels hold the compiled engine for Linux (x86_64), macOS
-(Apple silicon and Intel) and Windows (x86_64), so no Rust is needed:
+Python 3.9 or later, from PyPI. Wheels hold the compiled engine for Linux (x86_64 and ARM64),
+macOS (Apple silicon and Intel) and Windows (x86_64), so no Rust is needed:
 
 ```sh
 pip install quant_cbam        # or: uv add quant_cbam
 ```
 
-On any other platform, install from a checkout with Rust 1.82 or later:
+On any other platform, the same command builds the engine from the source archive, given Rust
+1.82 or later (https://rustup.rs). To install from a checkout instead:
 
 ```sh
 git clone https://github.com/jndunlap/quantcbam && cd quantcbam

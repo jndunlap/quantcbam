@@ -17,6 +17,17 @@ Every pull request adds its line under **Unreleased**. See
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-21
+
+ABI: 4.13
+
+### Added
+
+- **Packaging**: a wheel for Linux on ARM64 (manylinux aarch64), and a source archive on PyPI.
+  On a platform without a wheel, `pip install quant_cbam` builds the engine from it with Rust
+  1.82 or later. Each release installs the archive from scratch and tries it before publishing.
+  No function, reading or result changed.
+
 ## [0.1.1] - 2026-12-20
 
 ABI: 4.13
@@ -119,6 +130,7 @@ and payment timing) and `engine/reference/account.md` (sections 4 and 10). Among
 - With a payment lag, a weekly decision's order is placed on its first day valid under
   C(2026) 8367 Art. 13(1) (R-26).
 
-[Unreleased]: https://github.com/jndunlap/quantcbam/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/jndunlap/quantcbam/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/jndunlap/quantcbam/releases/tag/v0.1.2
 [0.1.1]: https://github.com/jndunlap/quantcbam/releases/tag/v0.1.1
 [0.1.0]: https://github.com/jndunlap/quantcbam/releases/tag/v0.1.0

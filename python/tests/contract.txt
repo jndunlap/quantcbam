@@ -1,5 +1,5 @@
-python/pyproject.toml 0.1.1
-engine/Cargo.toml 0.1.1
+python/pyproject.toml 0.1.2
+engine/Cargo.toml 0.1.2
 C declarations fc015d13c01c5de8f8700a77d0a52ba29d4fd667cc04aaa1a7f27132aaaf394a
 Auction(date, clearing_price, volume, auction='EU', *, cancelled=False, known_on=None)
 Auction fields date, clearing_price, volume, auction, cancelled, known_on

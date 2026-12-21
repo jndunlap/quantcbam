@@ -183,4 +183,5 @@ version (`python/pyproject.toml` and `engine/Cargo.toml`), and recorded in
   ```
 
   Publishing the GitHub release runs `.github/workflows/release.yml`: it builds the wheels for
-  Linux, macOS and Windows (the targets in `python/pyproject.toml`), tests each in a clean environment, and uploads them to PyPI.
+  Linux, macOS and Windows (the targets in `python/pyproject.toml`) and the source archive,
+  tests each in a clean environment, and uploads them to PyPI.

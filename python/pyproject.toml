@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quant_cbam"
-version = "0.1.1"
+version = "0.1.2"
 description = "CBAM certificate prices, quarterly holdings, annual surrender, repurchase and cancellation dates"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -41,7 +41,7 @@ quant_cbam = ["libeuets_c.dylib", "libeuets_c.so", "euets_c.dll", "py.typed"]
 
 # ctypes needs one native wheel per platform, independent of CPython's ABI.
 [tool.cibuildwheel]
-build = "cp312-manylinux_x86_64 cp312-macosx_arm64 cp312-macosx_x86_64 cp312-win_amd64"
+build = "cp312-manylinux_x86_64 cp312-manylinux_aarch64 cp312-macosx_arm64 cp312-macosx_x86_64 cp312-win_amd64"
 test-command = """python -c "import quant_cbam as q; assert q.surrender([], 2027).certificates == 0" """
 
 [tool.cibuildwheel.linux]

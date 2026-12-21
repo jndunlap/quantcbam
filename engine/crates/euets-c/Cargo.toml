@@ -18,6 +18,6 @@ doctest = false
 
 # The engine crates of this repository and nothing else: no crate from crates.io.
 [dependencies]
-cbam-engine = { path = "../cbam-engine", version = "0.1.1" }
-euets-fixing = { path = "../euets-fixing", version = "0.1.1" }
-euets-rules = { path = "../euets-rules", version = "0.1.1" }
+cbam-engine = { path = "../cbam-engine", version = "0.1.2" }
+euets-fixing = { path = "../euets-fixing", version = "0.1.2" }
+euets-rules = { path = "../euets-rules", version = "0.1.2" }

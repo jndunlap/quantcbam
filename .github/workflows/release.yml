@@ -1,5 +1,5 @@
-# Builds and tests the wheels when a GitHub release is published, attaches them to the
-# release and uploads them to PyPI. PyPI trusts this workflow (trusted publishing): no token.
+# Builds and tests the wheels and the source archive when a GitHub release is published,
+# attaches them to the release and uploads them to PyPI. PyPI trusts this workflow (trusted publishing): no token.
 name: Release
 
 on:
@@ -18,7 +18,7 @@ jobs:
       matrix:
         # One wheel per platform serves every Python 3: the package loads the engine through ctypes.
         # The targets are [tool.cibuildwheel] in python/pyproject.toml.
-        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,9 +40,35 @@ jobs:
           name: wheel-${{ matrix.os }}
           path: wheelhouse/*.whl
 
+  sdist:
+    # The source archive carries the Rust engine, so pip can build it where no wheel fits.
+    # It is installed from scratch and tried before it is published.
+    name: Source archive
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install 1.82.0 --profile minimal --no-self-update && rustup default 1.82.0
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: '0.14.0'
+      - name: Build the source archive
+        run: uv build --sdist --out-dir dist python
+      - name: Install it and try it
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/try"
+          uv pip install --python "$RUNNER_TEMP/try" dist/*.tar.gz
+          cd "$RUNNER_TEMP" && try/bin/python -I -c "import quant_cbam as q; assert q.surrender([], 2027).certificates == 0"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+
   publish:
     name: Publish to PyPI
-    needs: wheels
+    needs: [wheels, sdist]
     # A manual run only builds and tests the wheels.
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
@@ -55,11 +81,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: wheel-*
           path: dist
           merge-multiple: true
       - run: ls -l dist
-      - run: gh release upload "${{ github.event.release.tag_name }}" dist/*.whl --repo "${{ github.repository }}" --clobber
+      - run: gh release upload "${{ github.event.release.tag_name }}" dist/* --repo "${{ github.repository }}" --clobber
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: pypa/gh-action-pypi-publish@release/v1
