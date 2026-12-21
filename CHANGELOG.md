@@ -17,6 +17,16 @@ Every pull request adds its line under **Unreleased**. See
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-20
+
+ABI: 4.13
+
+### Changed
+
+- Documentation only: the READMEs give `uv add quant_cbam` beside `pip install quant_cbam`,
+  and the fixing reference uses the current function name, `qc.price`. No function, reading or
+  result changed.
+
 ## [0.1.0] - 2026-12-20
 
 ABI: 4.13
@@ -109,5 +119,6 @@ and payment timing) and `engine/reference/account.md` (sections 4 and 10). Among
 - With a payment lag, a weekly decision's order is placed on its first day valid under
   C(2026) 8367 Art. 13(1) (R-26).
 
-[Unreleased]: https://github.com/jndunlap/quantcbam/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/jndunlap/quantcbam/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/jndunlap/quantcbam/releases/tag/v0.1.1
 [0.1.0]: https://github.com/jndunlap/quantcbam/releases/tag/v0.1.0

@@ -4,7 +4,7 @@ version = 3
 
 [[package]]
 name = "cbam-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "euets-fixing",
  "euets-rules",
@@ -12,7 +12,7 @@ dependencies = [
 
 [[package]]
 name = "euets-c"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cbam-engine",
  "euets-fixing",
@@ -21,8 +21,8 @@ dependencies = [
 
 [[package]]
 name = "euets-fixing"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "euets-rules"
-version = "0.1.0"
+version = "0.1.1"
