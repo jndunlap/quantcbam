@@ -12,7 +12,7 @@ Every public name of the Python package, the C library and the C++ interface is 
 
 Adding to a stable name, such as a new keyword argument with a default or a new field at the end of a Python result, is not a breaking change. A change to a [reading of the law](/rulebook) can change an answer without changing any name; the changelog lists every one.
 
-The six older Python scalar names in the [migration table](/quickstart#one-answer-or-many) are deprecated. They still have the stable compatibility guarantee and emit `DeprecationWarning`. Their shorter replacements and the deprecated top-level `*_array` calls are experimental.
+The six older Python scalar names in the [migration table](/quickstart#one-answer-or-many) are deprecated. They still have the stable compatibility guarantee and emit `DeprecationWarning`. Use `price`, `holding`, `last_week`, `surrender`, `repurchase` and `split` for new code. Their documented scalar and batch calls are stable, including `Refused` results. The deprecated top-level `*_array` calls remain experimental.
 
 The list is kept in `python/quant_cbam/_stability.py`. A test fails if a public name has no status, a stable name disappears, a stable C struct changes layout, or this page disagrees with the list.
 
@@ -39,26 +39,26 @@ The list is kept in `python/quant_cbam/_stability.py`. A test fails if a public 
 | `serialize` | stable |
 | `surrender_due` | stable |
 | `SurrenderDue` | stable |
+| `holding` | stable |
+| `last_week` | stable |
+| `price` | stable |
+| `Refused` | stable |
+| `repurchase` | stable |
+| `split` | stable |
+| `surrender` | stable |
 | `fixing` | experimental |
 | `Fixing` | experimental |
-| `holding` | experimental |
 | `holding_array` | experimental |
-| `last_week` | experimental |
 | `last_week_array` | experimental |
 | `order_valid` | experimental |
 | `prepare` | experimental |
 | `Prepared` | experimental |
-| `price` | experimental |
 | `price_array` | experimental |
 | `Published` | experimental |
-| `Refused` | experimental |
-| `repurchase` | experimental |
 | `repurchase_array` | experimental |
 | `schema` | experimental |
-| `split` | experimental |
 | `split_array` | experimental |
 | `split_lots` | experimental |
-| `surrender` | experimental |
 | `surrender_array` | experimental |
 | `working_day` | experimental |
 

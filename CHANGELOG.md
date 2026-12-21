@@ -17,6 +17,26 @@ Every pull request adds its line under **Unreleased**. See
 
 ## [Unreleased]
 
+### Added
+
+- The local portfolio reconciliation accepts `--register` to detect missing
+  imports and compare dates, masses and certificate counts with an independent snapshot.
+- CI checks synthetic benchmark inputs and answers against the recorded run.
+  Timings are informational.
+
+### Changed
+
+- The six recommended Python calls (`price`, `holding`, `last_week`, `surrender`,
+  `repurchase`, `split`) and `Refused` now carry the stable compatibility guarantee.
+  Signatures, results and deprecated aliases are unchanged.
+
+### Fixed
+
+- Correct the count of planted errors in the public functions and the description of
+  2026 quarterly fixings.
+- Compare decompressed fixing cases byte for byte so gzip metadata differences
+  between Python versions cannot fail the model check.
+
 ## [0.1.3] - 2026-12-21
 
 ABI: 4.13

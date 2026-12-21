@@ -53,7 +53,8 @@ pandas or Polars DataFrames, or PyArrow Tables ([types](https://github.com/jndun
 Use the same name for a single query or a column of queries. The old top-level
 names still work and emit `DeprecationWarning`. The six previous scalar names
 retain their [stable compatibility guarantee](https://github.com/jndunlap/quantcbam/blob/main/docs/reference/stability.mdx).
-The shorter names and NumPy calls are experimental. Prepared book methods are unchanged.
+The six short names are stable for both single and batch queries, including `Refused` rows.
+Prepared books and the legacy `*_array` functions remain experimental.
 
 | Python call | Previous scalar name | Result |
 | --- | --- | --- |

@@ -64,7 +64,7 @@ A refused answer cites its rule as well: the error's `detail` has the same [`rul
 
 ### price
 
-**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+**Stable.** See [API stability](/reference/stability).
 
 ```text Signature wrap
 qc.price(
@@ -161,7 +161,7 @@ Both calls also take columns in Python. Prepared books in both languages reuse t
 
 ### holding
 
-**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+**Stable.** See [API stability](/reference/stability).
 
 ```text Signature wrap
 qc.holding(
@@ -178,7 +178,7 @@ Pass each planned import once in `forecast`. It counts from `known_on` until the
 
 ### last_week
 
-**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+**Stable.** See [API stability](/reference/stability).
 
 ```text Signature wrap
 qc.last_week(
@@ -196,7 +196,7 @@ Returns whether this is the [last weekly decision](/reference/last-week-of-quart
 
 ### surrender
 
-**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+**Stable.** See [API stability](/reference/stability).
 
 ```text Signature wrap
 qc.surrender(
@@ -215,7 +215,7 @@ Returns [SurrenderDue](/reference/types#surrenderdue) for the import year. With 
 
 ### repurchase
 
-**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+**Stable.** See [API stability](/reference/stability).
 
 ```text Signature wrap
 qc.repurchase(
@@ -235,7 +235,7 @@ Returns the remaining [sell-back cap](/reference/repurchase-cap) in certificates
 
 ### split
 
-**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+**Stable.** See [API stability](/reference/stability).
 
 ```text Signature wrap
 qc.split(
@@ -532,7 +532,7 @@ for day, price in zip(days, qc.price(auctions, days, holidays=["2027-03-16"])):
 
 ### Refused
 
-**Experimental:** may change in a minor release. See [API stability](/reference/stability).
+**Stable.** See [API stability](/reference/stability).
 
 `Refused.error` holds the exception that `strict=True` would raise. Its `detail["batch_index"]` gives the row position. `Refused.reason` gives the error’s `reason` when present and its `kind` otherwise. With `explain=True`, a refusal still returns `Refused`.
 

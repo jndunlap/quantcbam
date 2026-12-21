@@ -6,9 +6,17 @@ import sys
 from collections import defaultdict
 from datetime import date, timedelta
 from pathlib import Path
+from typing import NamedTuple
 
 import quant_cbam as qc
 from audit import InvalidFile, _sales
+
+
+class Revision(NamedTuple):
+    known_on: date
+    imported: date
+    mass_kg: int
+    certificates: int
 
 
 def rows(path, fields):
@@ -42,22 +50,56 @@ def owner(row):
     return name
 
 
+def identity(row):
+    record = row["record_id"]
+    if not record or record.strip() != record:
+        raise InvalidFile("Supply an exact record ID with no surrounding whitespace")
+    return owner(row), record
+
+
 def actuals(path, cutoff):
     imports = []
     latest = {}
     for _, row in rows(path, "declarant,record_id,date,known_on,mass_kg,certificates"):
-        who = owner(row)
+        key = identity(row)
         event, known = day(row["date"]), day(row["known_on"])
-        if not row["record_id"] or row["record_id"].strip() != row["record_id"] or not 2026 <= event.year <= 9997:
-            raise InvalidFile("Supply record IDs and dates in 2026–9997")
-        key = who, row["record_id"]
-        if known <= cutoff and (key not in latest or latest[key][0] < known):
-            latest[key] = known, event
-        imports.append(dict(row, mass_kg=number(row["mass_kg"]), certificates=number(row["certificates"])))
-    coverage = {(who, event.year) for (who, _), (_, event) in latest.items() if event <= cutoff}
-    if not coverage:
+        if not 2026 <= event.year <= 9997:
+            raise InvalidFile("Supply import dates in 2026–9997")
+        mass, certificates = number(row["mass_kg"]), number(row["certificates"])
+        if known <= cutoff and (key not in latest or latest[key].known_on < known):
+            latest[key] = Revision(known, event, mass, certificates)
+        imports.append(dict(row, mass_kg=mass, certificates=certificates))
+    visible = {key: item for key, item in latest.items() if item.imported <= cutoff}
+    if not visible:
         raise InvalidFile("No disclosed imports at this cutoff")
-    return qc.prepare(imports, by="declarant", key="record_id"), coverage
+    return qc.prepare(imports, by="declarant", key="record_id"), visible
+
+
+def check_register(path, cutoff, visible):
+    """Match an independent snapshot, including records absent from both desk files."""
+    seen, errors = set(), []
+    for line, row in rows(path, "declarant,record_id,as_of,date,mass_kg,certificates"):
+        key = identity(row)
+        event = day(row["date"])
+        if key in seen or day(row["as_of"]) != cutoff or event.year < 2026 or event > cutoff:
+            raise InvalidFile(f"Repeated or misdated register entry at line {line}")
+        seen.add(key)
+        mass, certificates = number(row["mass_kg"]), number(row["certificates"])
+        if key not in visible:
+            errors.append(f"register line {line} missing from imports")
+            continue
+        actual = visible[key]
+        for field, found, expected in (
+            ("date", actual.imported, event),
+            ("mass_kg", actual.mass_kg, mass),
+            ("certificates", actual.certificates, certificates),
+        ):
+            if found != expected:
+                errors.append(f"register line {line} {field}")
+    missing = len(visible.keys() - seen)
+    if not seen or missing:
+        raise InvalidFile(f"Missing {missing} register entries for visible imports")
+    return errors
 
 
 def compare(line, row, expected):
@@ -72,8 +114,10 @@ def compare(line, row, expected):
 
 
 def portfolio(args):
-    book, required = actuals(args.imports, args.as_of)
-    errors, seen = [], set()
+    book, visible = actuals(args.imports, args.as_of)
+    required = {(who, item.imported.year) for (who, _), item in visible.items()}
+    seen = set()
+    errors = check_register(args.register, args.as_of, visible) if args.register else []
     header = "declarant,year,as_of,holding,estimated_due,purchased,repurchased,remaining_cap"
     for line, row in rows(args.controls, header):
         who, year, cutoff = owner(row), number(row["year"]), day(row["as_of"])
@@ -93,7 +137,8 @@ def portfolio(args):
         errors.extend(compare(line, row, expected))
     if required != seen:
         raise InvalidFile(f"Missing {len(required - seen)} declarant-year controls")
-    return f"{len(seen)} declarant-year controls", errors
+    scope = f"{len(visible)} imports checked against register" if args.register else "register not checked"
+    return f"{len(seen)} declarant-year controls · {scope}", errors
 
 
 def period(label):
@@ -153,6 +198,7 @@ def main(argv=None):
     modes = parser.add_subparsers(dest="mode", required=True)
     desk = modes.add_parser("portfolio", help="Compare actual imports with independent desk totals")
     desk.add_argument("--imports", type=Path, required=True)
+    desk.add_argument("--register", type=Path, help="Independent import snapshot at the same cutoff")
     market = modes.add_parser("prices", help="Compare auction-only prices with a contiguous release series")
     market.add_argument("--auctions", type=Path, required=True)
     market.add_argument("--first", required=True)

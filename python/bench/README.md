@@ -221,6 +221,8 @@ cover the query, import and forecast columns in order, with dates in days
 since 1970-01-01. Both inputs and answers use little-endian signed 64-bit
 integers. The verifier ignores elapsed times and environment differences.
 Compare the six samples per case and retain the whole report, including losses.
+CI repeats this comparison on Linux, macOS and Windows using the macOS report.
+Only the workloads and answers must match. Timings depend on the runner.
 
 The [macOS](evidence/macos.json) and [Linux](evidence/linux.json) reports
 matched all 24 books and 483,990 daily answers per method. The same operator

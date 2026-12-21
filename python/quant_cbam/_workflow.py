@@ -486,8 +486,6 @@ def price(
     """Payable EUR per certificate on each payment date. Use explain=True for source week, publication and
     sale dates as a JSON-ready dict, or typed=True for the same as a CertificatePrice, with rule and rule_url.
     Use as_array=True for NumPy results in cents. Set as_if=True to replay the weekly rule hypothetically on the original dates.
-
-    Experimental: may change in a minor release.
     """
     return _run(
         "price",
@@ -596,8 +594,6 @@ def holding(
 ) -> _Report | list[_Report] | Iterator[_Report]:
     """Holdings by date. A list or stream of batches gives one cumulative report per batch.
     Use supplied=True for one date with all rows already known. Use as_array=True for NumPy results.
-
-    Experimental: may change in a minor release.
     """
     from ._buffers import _EPOCH, quantities, query_days, snapshots
 
@@ -727,8 +723,6 @@ def last_week(
 ) -> bool | Detail | list[bool | Refused] | list[Detail | Refused]:
     """Last weekly decision clearing by quarter end after fill_lag Commission working days,
     each order placed on its first valid day under Art. 13(1) (reading R-26).
-
-    Experimental: may change in a minor release.
     """
     return _run(
         "last_week",
@@ -751,10 +745,7 @@ def surrender(
     strict: bool = False,
     as_array: bool = False,
 ) -> SurrenderDue | Detail | list[SurrenderDue | Refused] | list[Detail | Refused]:
-    """Annual certificates and deadline. Pass as_of to limit actual imports to a historical snapshot.
-
-    Experimental: may change in a minor release.
-    """
+    """Annual certificates and deadline. Pass as_of to limit actual imports to a historical snapshot."""
     return _run(
         "surrender",
         dict(import_year=import_year, declared=declared, as_of=as_of),
@@ -777,10 +768,7 @@ def repurchase(
     strict: bool = False,
     as_array: bool = False,
 ) -> int | Detail | list[int | Refused] | list[Detail | Refused]:
-    """Remaining certificate cap at each request date, before checking request eligibility.
-
-    Experimental: may change in a minor release.
-    """
+    """Remaining certificate cap at each request date, before checking request eligibility."""
     return _run(
         "repurchase",
         dict(purchase_year=purchase_year, purchased=purchased, repurchased=repurchased, as_of=as_of),
@@ -808,8 +796,6 @@ def split(
     """Split the remaining quantity into surrender, refund and cancellation risk.
     Pass repurchased for earlier sell-backs across the purchase year. Without it,
     refundable is an upper bound for a lot sharing its year. Rows are independent.
-
-    Experimental: may change in a minor release.
     """
     return _run(
         "split",

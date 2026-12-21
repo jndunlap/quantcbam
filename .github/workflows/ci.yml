@@ -86,6 +86,15 @@ jobs:
           uv pip install --python "$EUETS_TOOLS" ruff==0.17.8 mypy==2.5.0 'coverage>=7.10' hypothesis numpy pandas polars pyarrow
           uv python install 3.9
           scripts/check-python.sh
+      - name: Verify benchmark inputs and answers across all three implementations
+        env:
+          PYTHONPATH: python
+          PYTHONUTF8: '1'
+          POLARS_MAX_THREADS: '4'
+          EUETS_TOOLS: ${{ runner.temp }}/euets-tools
+        run: |
+          uv run --no-project --python "$EUETS_TOOLS" python python/bench/paired.py \
+            --verify python/bench/evidence/macos.json
 
   cpp:
     name: C and C++
