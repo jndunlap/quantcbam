@@ -20,6 +20,11 @@ PRIVATE-A,2027,2027-04-01,6,11,5,2,3
 PRIVATE-B,2027,2027-04-01,0,0,0,0,0
 PRIVATE-A,2026,2027-04-01,,25,,,
 """
+REGISTER = """declarant,record_id,as_of,date,mass_kg,certificates
+PRIVATE-A,x,2027-04-01,2027-01-03,50001,11
+PRIVATE-B,x,2027-04-01,2027-01-03,50000,20
+PRIVATE-A,z,2027-04-01,2026-04-01,60000,25
+"""
 SALES = """date,auction,status,clearing_price,volume
 2027-01-04,EU,successful,80.1,1
 2027-01-05,DE,successful,80.11,1
@@ -32,13 +37,17 @@ RELEASES = """period,published_on,price_eur,auctions,volume
 
 
 class Controls(unittest.TestCase):
-    def check(self, data, expected, code, *, prices=False):
+    def check(self, data, expected, code, *, prices=False, register=None):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "rows.csv"
             control = path.with_name("expected.csv")
             path.write_text(data)
             control.write_text(expected)
             args = ["portfolio", "--imports", str(path)]
+            if register is not None:
+                snapshot = path.with_name("register.csv")
+                snapshot.write_text(register)
+                args += ["--register", str(snapshot)]
             if prices:
                 args = ["prices", "--auctions", str(path), "--first", "2027-W01", "--last", "2027-W02"]
             output = io.StringIO()
@@ -48,6 +57,36 @@ class Controls(unittest.TestCase):
             for private in ("PRIVATE", "50001", "80.11", str(path)):
                 self.assertNotIn(private, output.getvalue())
             return output.getvalue()
+
+    def test_register_catches_an_account_missing_from_both_exports(self):
+        def omit_b(text):
+            return "\n".join(line for line in text.splitlines() if "PRIVATE-B" not in line)
+
+        exports = omit_b(IMPORTS), omit_b(CONTROLS)
+        self.assertIn("register not checked", self.check(*exports, 0))
+        self.assertIn("register line 3 missing", self.check(*exports, 1, register=REGISTER))
+
+    def test_register_is_keyed_and_uses_the_last_visible_revision(self):
+        revised = IMPORTS + "PRIVATE-A,x,2027-01-03,2027-01-03,60000,8\n"
+        self.assertIn("3 imports checked", self.check(revised, CONTROLS, 0, register=REGISTER))
+        for field, old, new in (
+            ("mass_kg", "50001", "60000"),
+            ("date", "01-03", "01-05"),
+            ("certificates", ",11", ",19"),
+        ):
+            result = self.check(IMPORTS, CONTROLS, 1, register=REGISTER.replace(old, new, 1))
+            self.assertIn(f"register line 2 {field}", result)
+
+    def test_incomplete_or_ambiguous_register_is_invalid(self):
+        for bad in (
+            REGISTER.split("PRIVATE-A,z", maxsplit=1)[0],
+            REGISTER + REGISTER.splitlines()[1],
+            REGISTER.replace("04-01", "04-02", 1),
+            REGISTER.replace("01-03", "05-01", 1),
+            REGISTER.replace(",x,", ", ,", 1),
+            REGISTER.replace("50001", "PRIVATE"),
+        ):
+            self.check(IMPORTS, CONTROLS, 2, register=bad)
 
     def test_late_report_and_revision_are_invisible(self):
         self.check(IMPORTS, CONTROLS, 0)

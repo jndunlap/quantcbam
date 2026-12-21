@@ -182,9 +182,10 @@ and C++ checks before a push. CI runs the same checks on Linux, macOS and Window
 
 Each public name is **stable** (no breaking change without a major version; before 1.0, the
 minor) or **experimental** (may change in any minor release, and its docstring says so). The
-single calculations, `price_in_force`, `required_holding`, `last_week_of_quarter`,
-`surrender_due`, `repurchase_cap` and `holding_split`, are stable, with their types and errors.
-Columns of questions, prepared books, replay, `split_lots` and the fixing are experimental. The
+six recommended Python calls are stable for single and batch queries, including refused rows.
+Use `price`, `holding`, `last_week`, `surrender`, `repurchase` and `split`. Their older scalar
+names remain stable during deprecation.
+Prepared books, replay, `split_lots` and `fixing` are experimental. The
 full list, for Python, C and C++, is in [API stability](docs/reference/stability.mdx), and
 [CHANGELOG.md](CHANGELOG.md) records every change by release.
 
@@ -205,7 +206,7 @@ full list, for Python, C and C++, is in [API stability](docs/reference/stability
 - Supply market data. You pass the auctions and your imports.
 - Forecast prices, value derivatives or fund a position. Use your own models for that.
 - Return a stale price. A week missing from your auctions is refused by name.
-- Compute the quarterly price of 2026 certificates.
+- Supply official publications. Use `qc.fixing` for a 2026 quarterly calculation from your auctions.
 - Cover electricity and hydrogen in `required_holding`.
 - Give legal advice. `last_week_of_quarter` is a convention for a weekly decision, not a rule
   of the regulation.

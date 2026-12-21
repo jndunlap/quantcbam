@@ -94,7 +94,7 @@ Use [`qc.repurchase`](/reference/repurchase-cap) to check the remaining sell-bac
 
 Each Python call below takes a single query or a column of queries. Pass `explain=True` for the inputs and legal basis, or `as_array=True` for NumPy output from a column. Use [`qc.fixing`](/reference/fixing) for a running weekly average.
 
-The older Python names and their corresponding `*_array` entry points still work and emit `DeprecationWarning`. The older scalar names remain [stable](/reference/stability) during deprecation. The shorter Python names are experimental. C++ names stay the same.
+The older Python names and their corresponding `*_array` entry points still work and emit `DeprecationWarning`. The older scalar names remain [stable](/reference/stability) during deprecation. Use the six stable short names above for new code. C++ names stay the same.
 
 | Python call | Older scalar name | How to keep the same result |
 | --- | --- | --- |

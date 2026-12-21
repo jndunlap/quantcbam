@@ -69,6 +69,25 @@ requirement, estimated surrender and remaining cap. It does not validate upstrea
 emissions, verified declarations, lot balances or payment settlement. Inventory
 and cash still require separate reconciliation.
 
+### Check the import population
+
+Two exports can agree because both omitted the same shipment. Add
+`--register /private/register.csv` to the portfolio command to compare
+the imports with a separate register. Use an independent source, such as
+the desk's approved customs ledger, with matching pseudonymous identifiers.
+Supply one row per visible import at the same cutoff, without revision history.
+
+```csv
+declarant,record_id,as_of,date,mass_kg,certificates
+A,x,2027-04-01,2027-01-03,50001,11
+```
+
+The check compares identifiers in both directions and matches each import
+date, mass and certificate count against the latest revision known at the
+cutoff. It prints line numbers and field names only for differences. Without
+this file the result states `register not checked`. A match cannot establish
+that the independent register is complete or that emissions were verified.
+
 ## Commission releases
 
 Use the [Commission price series](https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism/price-cbam-certificates_en)
@@ -97,8 +116,7 @@ published value. The release date is a supplied cutoff, not independently verifi
 
 For either command, **0** means exact agreement, **1** means differences and
 **2** means invalid or incomplete evidence. Stop on either nonzero exit.
-Two extracts that both omit an importer or auction can still agree.
-Reconcile the source population to an independent register first.
+For auctions, reconcile the source population to an independent calendar.
 
 ## Release record
 

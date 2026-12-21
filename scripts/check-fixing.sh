@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the CBAM fixing rule: the TLA+ model engine/tla/Fixing.tla and
-# FixingInForce.tla, and euets-fixing against it. Runs on macOS (Bash 3.2) and Linux. Needs java (11 to 21), cargo and python3.
+# FixingInForce.tla, and euets-fixing against it. Runs on macOS (Bash 3.2) and Linux. Needs java (11 to 21), cargo, gzip and python3.
 #
 #   scripts/check-fixing.sh            every check
 #   scripts/check-fixing.sh --write    every check, and write again what the model gives:
@@ -19,7 +19,7 @@
 #      engine/tla/fixing-state-counts.txt; any other must violate the one invariant it lists
 #   3. TLC dumps every market within the FixingCases*.cfg bounds with its outcomes;
 #      engine/tools/fixing_cases.py turns them into the cases file, which must be
-#      byte for byte the one kept in engine/crates/euets-fixing/tests/data
+#      identical after decompression to the JSON in engine/crates/euets-fixing/tests/data
 #   4. euets-fixing against every one of those cases, and against the Commission
 #      holiday intervals of tests/holidays.py
 # No check writes to a file the repository keeps, except --write.
@@ -160,7 +160,10 @@ if [ "${#pairs[@]}" -eq "${#case_runs[@]}" ]; then
     if python3 -B engine/tools/fixing_cases.py --combine "$work/cases.json.gz" "${pairs[@]}" > "$work/cases.txt"; then
         if [ "$write" = yes ] && [ "$failed" -eq 0 ]; then
             cp "$work/cases.json.gz" "$cases_kept"; echo "$OK: wrote engine/crates/euets-fixing/tests/data/fixing_model_cases.json.gz"
-        elif cmp -s "$work/cases.json.gz" "$cases_kept"; then
+        # The gzip OS byte varies across Python versions. Check archive integrity
+        # and compare every byte of the original JSON, including whitespace.
+        elif gzip -dc "$cases_kept" > "$work/expected.json" &&
+             gzip -dc "$work/cases.json.gz" | cmp -s - "$work/expected.json"; then
             echo "$OK: the cases file is what TLC gives ($(sed 's/^wrote [^:]*: //' "$work/cases.txt"))"
         else
             fail "engine/crates/euets-fixing/tests/data/fixing_model_cases.json.gz is not what TLC gives. If the model changed on purpose: --write"

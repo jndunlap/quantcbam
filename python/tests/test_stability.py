@@ -6,6 +6,8 @@ import ctypes
 import inspect
 import re
 import unittest
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import quant_cbam as qc
@@ -66,6 +68,42 @@ class Stability(unittest.TestCase):
 
     def test_every_python_name_has_a_status(self) -> None:
         self.assert_listed(_stability.PYTHON, set(qc.__all__), "Python")
+
+    def test_recommended_python_calls_keep_their_guarantee(self) -> None:
+        for name in ("price", "holding", "last_week", "surrender", "repurchase", "split", "Refused"):
+            self.assertEqual(_stability.PYTHON[name], STABLE, name)
+            for section in reference_sections(name):
+                self.assertIn("**Stable.**", section, name)
+
+    def test_single_and_batch_contracts_against_one_worked_account(self) -> None:
+        # No legacy function or prepared book supplies the expected results.
+        sales = [qc.Auction("2027-04-06", "80.00", 1000), qc.Auction("2027-04-08", "84.00", 3000)]
+        imports = [qc.Import("2027-02-01", 60000, 101), qc.Import("2027-05-01", 10000, 20)]
+        april, june = "2027-04-14", "2027-06-24"
+        # 1/4 at 80 and 3/4 at 84. A refusal must preserve the adjacent prices.
+        self.assertIs(type(qc.price(sales, april)), Decimal)
+        quotes = qc.price(sales, [april, "2026-12-31", april])
+        assert isinstance(quotes, list)
+        self.assertEqual(quotes[::2], [Decimal("83.00"), Decimal("83.00")])
+        refused = quotes[1]
+        assert isinstance(refused, qc.Refused)
+        self.assertIsInstance(refused.error, qc.MissingFixing)
+        self.assertEqual((refused.reason, refused.detail["batch_index"]), ("before_weekly_pricing", 1))
+        # Only 101 certificates are known in April, all 121 by June.
+        self.assertEqual(qc.holding(imports, [june, april]), [61, 51])
+        self.assertEqual(qc.holding(imports, april), 51)
+        self.assertIs(qc.last_week(june), True)
+        self.assertEqual(qc.last_week(["2027-06-17", june]), [False, True])
+        deadline = date(2028, 9, 30)
+        due = qc.SurrenderDue(121, deadline, True, False)
+        self.assertEqual(qc.surrender(imports, 2027), due)
+        self.assertEqual(qc.surrender(imports, [2027]), [due])
+        # Of 210 purchases, 121 go to surrender and at most 61 can be sold back.
+        self.assertEqual(qc.repurchase(imports, 2027, purchased=210, as_of="2028-10-01"), 61)
+        self.assertEqual(qc.repurchase(imports, 2027, purchased=210, repurchased=[0, 2], as_of="2028-10-01"), [61, 59])
+        lot = qc.HoldingSplit(121, 61, 28, deadline, date(2028, 10, 31), date(2029, 9, 30), date(2029, 11, 1))
+        self.assertEqual(qc.split(imports, 2027, quantity=210, purchased_on=april), lot)
+        self.assertEqual(qc.split(imports, 2027, quantity=[210], purchased_on=april), [lot])
 
     def test_every_c_function_and_struct_has_a_status(self) -> None:
         if not RUST.is_dir():

@@ -14,7 +14,7 @@ These checks test the code against the [Rulebook](/rulebook).
 | Rust account against the account model | The same reachable states and steps in 12 small graphs (13 with `--deep`), and the same results in 15 scenarios (274 steps) |
 | Functions against the account | `surrender_due` and `repurchase_cap` agree over 7,776 cases. Another 720 lot histories check the quantities and dates from `holding_split` |
 | `holding_split` | Also Rust tests, and Python tests against a separate model of the split on 300 random lots. It has no TLA+ model: it adds no rule, only splits by the amount due and the sell-back cap |
-| Planted mistakes | 37 in the Rust account, 58 in the public functions, 21 in the models and 8 in progress checks, each caught |
+| Planted mistakes | 37 in the Rust account, 84 in the public functions, 21 in the models, 8 in progress checks and 8 in calendar checks, each caught |
 | Published 2026 prices | `fixing` gives the [Commission's published prices](https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism/price-cbam-certificates_en) for 2026 Q1–Q3 (EUR 75.36, 75.28, 82.32) on their publication days. It uses each quarter's auction totals from the EEX report, which are committed in place of the auction rows. A test you opt into with a local EEX export also checks which auctions count |
 | Python package | Ruff, strict mypy, tests, ≥90% coverage with branches counted; `ctypes` matches Rust |
 | C++ interface | The same expected values and refusals as the Python tests, in C++17 and C++20, static and shared, and under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer. The C header compiles as C89, C99 and C11, and a Rust test checks it against the engine's structs |

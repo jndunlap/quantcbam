@@ -173,8 +173,6 @@ class Refused:
     ``error`` is the exception the call raises for that row alone, with ``detail["batch_index"]``
     its position. ``reason`` is ``detail["reason"]`` where the error gives one (``MissingFixing``
     does: ``"before_weekly_pricing"``, ``"holidays"`` and so on), otherwise its ``kind``.
-
-    Experimental: may change in a minor release.
     """
 
     error: QuantCbamError

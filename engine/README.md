@@ -51,10 +51,10 @@ sold back only in 2027 and is cancelled on 1 November 2027. The rest is in
 | 7,776 obligation checks and 720 lot histories against the account | A function that disagrees with the checked machine |
 | `tools/account_cases.py`: every reachable state of `tla/AccountCases.tla`, with the machine's own answers, replayed against the public functions (`euets-fixing/tests/account_cases.rs`) | A function that disagrees with the model it implements |
 | `tools/break_on_purpose.py`: 37 mistakes in the account, each alone in a copy | Tests too weak to notice a wrong rule |
-| `tools/break_primitives.py`: 58 mistakes in the public functions' rules | Full line coverage that still misses a wrong threshold or date |
+| `tools/break_primitives.py`: 84 mistakes in the public functions' rules | Full line coverage that still misses a wrong threshold or date |
 | `tools/break_specs.py`: 21 mistakes in the model; `tools/break_liveness.py`: 8 in its progress | Properties too weak to notice a wrong model |
 | State counts of every clean model checker run, against `tla/state-counts.txt` | A model that has shrunk by accident |
-| `scripts/check-fixing.sh`: the fixing against TLC, with its own planted mistakes | A price rule read differently |
+| `scripts/check-fixing.sh`: the fixing against TLC and `tools/break_calendar.py`: 8 calendar mistakes | A price rule read differently or a calendar boundary missed |
 
 The bounds and what the models leave out: [tla/COVERAGE.md](tla/COVERAGE.md).
 
